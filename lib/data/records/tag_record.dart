@@ -74,8 +74,16 @@ class TagRecord {
           'materialId': qidiData!.materialId,
           'colorId': qidiData!.colorId,
           'manufacturerId': qidiData!.manufacturerId,
+          'format': qidiData!.format.name,
+          if (qidiData!.filamentId != null) 'filamentId': qidiData!.filamentId,
+          if (qidiData!.filamentName != null)
+            'filamentName': qidiData!.filamentName,
+          if (qidiData!.colors.isNotEmpty)
+            'colors': qidiData!.colors.map(qidiRgbHex).toList(),
           if (qidiData!.rawBlock != null)
             'rawBlock': bytesToHex(qidiData!.rawBlock!),
+          if (qidiData!.rawNameField != null)
+            'rawNameField': bytesToHex(qidiData!.rawNameField!),
           if (qidiData!.uid != null) 'uid': bytesToHex(qidiData!.uid!),
         },
       if (openspoolData != null)
@@ -127,11 +135,59 @@ class TagRecord {
       final materialId = qidiJson['materialId'];
       final colorId = qidiJson['colorId'];
       final manufacturerId = qidiJson['manufacturerId'];
-      if (materialId is int && colorId is int && manufacturerId is int) {
+      final formatName = qidiJson['format'];
+      final filamentId = qidiJson['filamentId'];
+      final isValveOil = formatName == QidiTagFormat.valveOil.name ||
+          filamentId is String;
+      if (isValveOil && filamentId is String) {
+        final colors = <int>[];
+        final rawColors = qidiJson['colors'];
+        if (rawColors is List) {
+          try {
+            for (final value in rawColors.whereType<String>()) {
+              colors.add(qidiRgbFromHex(value));
+            }
+          } on ArgumentError {
+            colors.clear();
+          }
+        }
         Uint8List? rawBlock;
         final raw = qidiJson['rawBlock'];
         if (raw is String && raw.isNotEmpty) {
           rawBlock = hexToBytes(raw);
+        }
+        Uint8List? rawNameField;
+        final rawName = qidiJson['rawNameField'];
+        if (rawName is String && rawName.isNotEmpty) {
+          rawNameField = hexToBytes(rawName);
+        }
+        Uint8List? uid;
+        final uidHex = qidiJson['uid'];
+        if (uidHex is String && uidHex.isNotEmpty) {
+          uid = hexToBytes(uidHex);
+        }
+        qidiData = QidiTagData(
+          materialId: 0,
+          colorId: 0,
+          manufacturerId: 0,
+          format: QidiTagFormat.valveOil,
+          filamentId: filamentId,
+          filamentName: qidiJson['filamentName'] as String?,
+          colors: colors,
+          rawBlock: rawBlock,
+          rawNameField: rawNameField,
+          uid: uid,
+        );
+      } else if (materialId is int && colorId is int && manufacturerId is int) {
+        Uint8List? rawBlock;
+        final raw = qidiJson['rawBlock'];
+        if (raw is String && raw.isNotEmpty) {
+          rawBlock = hexToBytes(raw);
+        }
+        Uint8List? rawNameField;
+        final rawName = qidiJson['rawNameField'];
+        if (rawName is String && rawName.isNotEmpty) {
+          rawNameField = hexToBytes(rawName);
         }
         Uint8List? uid;
         final uidHex = qidiJson['uid'];
@@ -143,6 +199,7 @@ class TagRecord {
           colorId: colorId,
           manufacturerId: manufacturerId,
           rawBlock: rawBlock,
+          rawNameField: rawNameField,
           uid: uid,
         );
       }

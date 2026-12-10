@@ -1,5 +1,20 @@
 # NFC/Spool
 
+## NFC/Spool VO — this fork
+
+Fork of [kompumaster/NFC-Spool](https://github.com/kompumaster/NFC-Spool)
+with **202 materials across 9 manufacturers**, manufacturer filtering,
+search, and RGB color selection for Valve Oil tags. Includes Anycubic,
+Bambu, Creality, Elegoo, Generic, HATCHBOX, Overture, Polymaker, and QIDI:
+the complete pinned Valve Oil catalog, not every brand on the market.
+
+[Download this fork's APK](https://github.com/krolbot/NFC-Spool/releases/latest).
+Installs alongside the original as **NFC/Spool VO**
+(`io.github.krolbot.nfcspool`), signed with its own persistent release key.
+The extended catalog requires Valve Oil; stock printer firmware acceptance
+is not guaranteed. Legacy QIDI remains a separate mode. MIFARE Classic
+support depends on the phone's NFC hardware.
+
 **[Русская версия](README.md)**
 
 <p align="center">
@@ -61,9 +76,12 @@ Saving, saved tags, `.bin` import/export, and U1 sending work without tapping a 
 ### QIDI
 
 - Tag: MIFARE Classic 1K.
-- Data: block 4, 16 bytes.
-- Bytes: `[material_id, color_id, manufacturer_id, 0, ... 0]`.
-- `.bin` dump: 1024 bytes, data at offset `4 × 16 = 64`.
+- **Valve Oil** (default): blocks 4–6. Block 4 stores a supported `QF` ID and
+  one to four RGB colors; blocks 5–6 store the UTF-8 material name. The branded catalog
+  has 202 entries. See [the catalog notes](docs/valve_oil_catalog.md).
+- **QIDI legacy**: block 4, 16 bytes, `[material_id, color_id,
+  manufacturer_id, 0, ... 0]`. Rewriting legacy clears blocks 5–6.
+- `.bin` dump: 1024 bytes; the QIDI area begins at offset `4 × 16 = 64`.
 - UID and trailer blocks are generated automatically when absent.
 
 ### OpenSpool

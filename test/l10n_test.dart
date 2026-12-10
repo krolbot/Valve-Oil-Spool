@@ -67,6 +67,17 @@ void main() {
       'Snapmaker tag written and verified (NTAG215)',
     );
     expect(
+      AppTranslations.translate(AppLanguage.en, 'Запись Valve Oil'),
+      'Write Valve Oil tag',
+    );
+    expect(
+      AppTranslations.translate(
+        AppLanguage.en,
+        'Valve Oil: 202 материалов · 9 брендов.',
+      ),
+      'Valve Oil: 202 materials · 9 brands.',
+    );
+    expect(
       AppTranslations.translate(AppLanguage.en, 'NFC недоступен.'),
       'NFC is unavailable.',
     );

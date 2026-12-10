@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/color_picker_dialog.dart';
 import '../widgets/l_text.dart';
+import 'valve_oil_material_picker.dart';
 
 import 'package:provider/provider.dart';
 
@@ -48,6 +50,11 @@ class _QidiPageState extends State<QidiPage> {
     final selectedManufacturer =
         qidiManufacturerById(appState.qidiManufacturerId) ??
         qidiManufacturers.first;
+    final format = appState.qidiWriteFormat;
+    final valveOilMaterial =
+        qidiValveOilById(appState.qidiValveOilId ?? 'QFA00') ??
+        qidiValveOilCatalog.first;
+    final valveOilColor = qidiRgbFromHex(appState.qidiValveOilColor);
 
     return DefaultTabController(
       length: 2,
@@ -76,6 +83,9 @@ class _QidiPageState extends State<QidiPage> {
                   selectedMaterial: selectedMaterial,
                   selectedColor: selectedColor,
                   selectedManufacturer: selectedManufacturer,
+                  format: format,
+                  valveOilMaterial: valveOilMaterial,
+                  valveOilColor: valveOilColor,
                   available: available,
                   nfcBusy: nfcBusy,
                   writeError: _writeError,
@@ -100,7 +110,7 @@ class _QidiPageState extends State<QidiPage> {
       children: [
         const _SectionTitle(
           title: 'Чтение QIDI-метки',
-          subtitle: 'MIFARE Classic 1K, блок 4, ключ A FFFFFFFFFFFF.',
+          subtitle: 'Приложите MIFARE Classic 1K к телефону.',
         ),
         if (!available) ...[
           const SizedBox(height: 12),
@@ -151,10 +161,22 @@ class _QidiPageState extends State<QidiPage> {
     required QidiMaterial selectedMaterial,
     required QidiColor selectedColor,
     required QidiManufacturer selectedManufacturer,
+    required QidiTagFormat format,
+    required QidiValveOilMaterial valveOilMaterial,
+    required int valveOilColor,
     required bool available,
     required bool nfcBusy,
     required String? writeError,
   }) {
+    if (format == QidiTagFormat.valveOil) {
+      return _buildValveOilWriteTab(
+        material: valveOilMaterial,
+        color: valveOilColor,
+        available: available,
+        nfcBusy: nfcBusy,
+        writeError: writeError,
+      );
+    }
     final preview = QidiTagData(
       materialId: selectedMaterial.id,
       colorId: selectedColor.id,
@@ -166,7 +188,26 @@ class _QidiPageState extends State<QidiPage> {
       children: [
         const _SectionTitle(
           title: 'Запись QIDI-метки',
-          subtitle: 'Будут записаны блок 4 и нули в байтах 3–15.',
+          subtitle: 'Для стандартных меток QIDI с индексами материалов.',
+        ),
+        const SizedBox(height: 16),
+        SegmentedButton<QidiTagFormat>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(
+              value: QidiTagFormat.valveOil,
+              icon: Icon(Icons.auto_awesome),
+              label: LText('Valve Oil'),
+            ),
+            ButtonSegment(
+              value: QidiTagFormat.legacy,
+              icon: Icon(Icons.history),
+              label: LText('QIDI legacy'),
+            ),
+          ],
+          selected: const {QidiTagFormat.legacy},
+          onSelectionChanged: (value) =>
+              context.read<AppState>().qidiWriteFormat = value.first,
         ),
         if (!available) ...[
           const SizedBox(height: 12),
@@ -313,6 +354,114 @@ class _QidiPageState extends State<QidiPage> {
     );
   }
 
+  Widget _buildValveOilWriteTab({
+    required QidiValveOilMaterial material,
+    required int color,
+    required bool available,
+    required bool nfcBusy,
+    required String? writeError,
+  }) {
+    final preview = QidiTagData.valveOil(
+      filamentId: material.id,
+      filamentName: material.name,
+      colors: [color],
+    );
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      children: [
+        const _SectionTitle(
+          title: 'Запись Valve Oil',
+          subtitle: 'Для принтеров с Valve Oil.',
+        ),
+        const SizedBox(height: 16),
+        SegmentedButton<QidiTagFormat>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(
+              value: QidiTagFormat.valveOil,
+              icon: Icon(Icons.auto_awesome),
+              label: LText('Valve Oil'),
+            ),
+            ButtonSegment(
+              value: QidiTagFormat.legacy,
+              icon: Icon(Icons.history),
+              label: LText('QIDI legacy'),
+            ),
+          ],
+          selected: const {QidiTagFormat.valveOil},
+          onSelectionChanged: (value) =>
+              context.read<AppState>().qidiWriteFormat = value.first,
+        ),
+        if (!available) ...[
+          const SizedBox(height: 12),
+          const _HintCard(
+            text: 'NFC недоступен — чтение и запись метки выключены.',
+          ),
+        ],
+        const SizedBox(height: 20),
+        const LText('Материал'),
+        const SizedBox(height: 8),
+        ValveOilMaterialPicker(
+          selected: material,
+          onChanged: (value) =>
+              context.read<AppState>().qidiValveOilId = value.id,
+        ),
+        const SizedBox(height: 16),
+        const LText('Цвет'),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          key: const ValueKey('valve-oil-color-picker'),
+          onPressed: _busy
+              ? null
+              : () async {
+                  final hex = await showDialog<String>(
+                    context: context,
+                    builder: (_) => ColorPickerDialog(
+                      selectedHex: qidiRgbHex(color),
+                    ),
+                  );
+                  if (hex != null && mounted) {
+                    context.read<AppState>().qidiValveOilColor = hex;
+                  }
+                },
+          child: Row(
+            children: [
+              _RgbDot(color: color),
+              const SizedBox(width: 12),
+              Expanded(child: LText(qidiRgbHex(color))),
+              const Icon(Icons.colorize_outlined),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        _ValveOilPreview(material: material, color: color),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _busy || !available || nfcBusy ? null : () => _write(preview),
+          icon: _busy
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.nfc),
+          label: LText(_busy ? 'Записываю…' : 'Записать метку'),
+        ),
+        if (writeError != null) ...[
+          const SizedBox(height: 12),
+          _ErrorCard(message: writeError),
+        ],
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _saveData(preview),
+          icon: const Icon(Icons.save_outlined),
+          label: const LText('Сохранить в данные'),
+        ),
+
+      ],
+    );
+  }
+
   Future<void> _read() async {
     final nfc = context.read<NfcService>();
     if (!nfc.isAvailable) {
@@ -446,6 +595,10 @@ class _ReadResultCard extends StatelessWidget {
     final material = lists.materialById(data.materialId, model);
     final color = qidiColorById(data.colorId);
     final manufacturer = qidiManufacturerById(data.manufacturerId);
+    final valveOil = data.isValveOil;
+    final valveOilMaterial = data.filamentId == null
+        ? null
+        : qidiValveOilById(data.filamentId!);
 
     return Card(
       child: Padding(
@@ -457,21 +610,38 @@ class _ReadResultCard extends StatelessWidget {
             const SizedBox(height: 12),
             _InfoRow(
               label: 'Материал',
-              value: material?.name ?? 'ID ${data.materialId} (неизвестно)',
+              value: valveOil
+                  ? data.displayMaterial()
+                  : material?.name ?? 'ID ${data.materialId} (неизвестно)',
             ),
             _InfoRow(
-              label: 'Цвет',
-              value: color == null
+              label: valveOil ? 'Бренд' : 'Цвет',
+              value: valveOil
+                  ? valveOilMaterial?.brand ?? 'Valve Oil'
+                  : color == null
                   ? 'ID ${data.colorId} (неизвестно)'
                   : '${color.name} (ID ${color.id})',
-              leading: color == null ? null : _ColorDot(color: color),
+              leading: valveOil
+                  ? null
+                  : color == null
+                  ? null
+                  : _ColorDot(color: color),
             ),
-            _InfoRow(
-              label: 'Производитель',
-              value:
-                  manufacturer?.name ??
-                  'ID ${data.manufacturerId} (неизвестно)',
-            ),
+            if (valveOil)
+              _InfoRow(
+                label: 'Цвет',
+                value: data.colors.map(qidiRgbHex).join(', '),
+                leading: data.colors.isEmpty
+                    ? null
+                    : _RgbDot(color: data.colors.first),
+              )
+            else
+              _InfoRow(
+                label: 'Производитель',
+                value:
+                    manufacturer?.name ??
+                    'ID ${data.manufacturerId} (неизвестно)',
+              ),
             const Divider(height: 24),
             LText('Блок 4', style: Theme.of(context).textTheme.labelMedium),
             const SizedBox(height: 4),
@@ -545,6 +715,63 @@ class _PreviewCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ValveOilPreview extends StatelessWidget {
+  const _ValveOilPreview({required this.material, required this.color});
+
+  final QidiValveOilMaterial material;
+  final int color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            _RgbDot(color: color, size: 42),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  LText(material.name, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  LText('${material.brand} · ${material.material}'),
+                  LText(
+                    '${material.nozzleMin}–${material.nozzleMax} °C',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RgbDot extends StatelessWidget {
+  const _RgbDot({required this.color, this.size = 18});
+
+  final int color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Color(0xFF000000 | color),
+        shape: BoxShape.circle,
+        border: Border.all(color: Theme.of(context).colorScheme.outline),
       ),
     );
   }

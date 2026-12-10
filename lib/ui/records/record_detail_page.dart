@@ -80,7 +80,9 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                   Chip(
                     label: LText(
                       _record.type == TagRecordType.qidi
-                          ? 'QIDI'
+                          ? qidi?.isValveOil == true
+                              ? 'QIDI · Valve Oil'
+                              : 'QIDI'
                           : 'OpenSpool ${_profileLabel()}',
                     ),
                   ),
@@ -106,37 +108,52 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    LText(
-                      'Блок 4',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    SelectableText(
-                      bytesToHexSpace(qidi.rawBlock ?? qidi.toBlock()),
-                      style: const TextStyle(fontFamily: 'monospace'),
-                    ),
-                    const SizedBox(height: 8),
-                    _InfoRow(
-                      label: 'Материал',
-                      value:
-                          qidiMaterialById(
-                            qidi.materialId,
-                            _record.qidiModel ?? QidiPrinterModel.plus4,
-                          )?.name ??
-                          'ID ${qidi.materialId}',
-                    ),
-                    _InfoRow(
-                      label: 'Цвет',
-                      value:
-                          qidiColorById(qidi.colorId)?.name ??
-                          'ID ${qidi.colorId}',
-                    ),
-                    _InfoRow(
-                      label: 'Производитель',
-                      value:
-                          qidiManufacturerById(qidi.manufacturerId)?.name ??
-                          'ID ${qidi.manufacturerId}',
-                    ),
+                    if (!qidi.isValveOil) ...[
+                      LText(
+                        'Блок 4',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        bytesToHexSpace(qidi.rawBlock ?? qidi.toBlock()),
+                        style: const TextStyle(fontFamily: 'monospace'),
+                      ),
+                      const SizedBox(height: 8),
+                      _InfoRow(
+                        label: 'Материал',
+                        value:
+                            qidiMaterialById(
+                              qidi.materialId,
+                              _record.qidiModel ?? QidiPrinterModel.plus4,
+                            )?.name ??
+                            'ID ${qidi.materialId}',
+                      ),
+                      _InfoRow(
+                        label: 'Цвет',
+                        value:
+                            qidiColorById(qidi.colorId)?.name ??
+                            'ID ${qidi.colorId}',
+                      ),
+                      _InfoRow(
+                        label: 'Производитель',
+                        value:
+                            qidiManufacturerById(qidi.manufacturerId)?.name ??
+                            'ID ${qidi.manufacturerId}',
+                      ),
+                    ] else ...[
+                      _InfoRow(label: 'Материал', value: qidi.displayMaterial()),
+                      _InfoRow(
+                        label: 'Бренд',
+                        value: qidi.filamentId == null
+                            ? 'Valve Oil'
+                            : qidiValveOilById(qidi.filamentId!)?.brand ??
+                                'Valve Oil',
+                      ),
+                      _InfoRow(
+                        label: 'Цвет',
+                        value: qidi.colors.map(qidiRgbHex).join(', '),
+                      ),
+                    ],
                   ],
                 ),
               ),

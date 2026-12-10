@@ -1,0 +1,153 @@
+name: Signed Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: 'Optional failed verification run whose built APK should be rechecked'
+        type: string
+        default: ''
+      candidate_sha256:
+        description: 'Required SHA-256 when rechecking an existing APK'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve immutable candidate
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          source = os.environ['GITHUB_SHA']
+          run = os.environ['CANDIDATE_RUN']
+          if run:
+              assert run.isdecimal() and re.fullmatch('[a-f0-9]{64}', os.environ['CANDIDATE_SHA256'])
+              repo = os.environ['GITHUB_REPOSITORY']
+              record = json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/actions/runs/{run}']))
+              assert record['name'] == 'Signed Android APK' and record['conclusion'] == 'failure'
+              source = record['head_sha']
+              jobs = json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/actions/runs/{run}/jobs']))['jobs']
+              steps = {step['name']: step['conclusion'] for job in jobs for step in job['steps']}
+              assert steps['Analyze and test'] == steps['Build universal release APK'] == 'success'
+              assert steps['Verify package and signing certificate'] == 'failure'
+              subprocess.run(['git', 'merge-base', '--is-ancestor', source, 'HEAD'], check=True)
+              subprocess.run(['git', 'diff', '--exit-code', source, 'HEAD', '--', 'lib', 'android', 'pubspec.yaml', 'pubspec.lock'], check=True)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'sha={source}\n')
+          print('Artifact source:', source)
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        if: inputs.candidate_run == ''
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+      - name: Install dependencies
+        if: inputs.candidate_run == ''
+        run: flutter pub get --enforce-lockfile
+      - name: Analyze and test
+        if: inputs.candidate_run == ''
+        run: |
+          flutter analyze
+          flutter test --concurrency=1
+      - name: Restore release signer
+        if: inputs.candidate_run == ''
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64, os
+          from pathlib import Path
+          os.umask(0o077)
+          Path('android/app/release.p12').write_bytes(base64.b64decode(os.environ['KEYSTORE'], validate=True))
+          password = os.environ['STORE_PASSWORD']
+          assert password and '\n' not in password
+          Path('android/key.properties').write_text(
+              f'storeFile=release.p12\nstorePassword={password}\nkeyPassword={password}\nkeyAlias=release\n')
+          PY
+      - name: Build universal release APK
+        if: inputs.candidate_run == ''
+        run: flutter build apk --release
+      - name: Download preserved candidate
+        if: inputs.candidate_run != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: unverified-apk-${{ steps.candidate.outputs.sha }}
+          run-id: ${{ inputs.candidate_run }}
+          github-token: ${{ github.token }}
+          path: build/app/outputs/flutter-apk/
+      - name: Verify package and signing certificate
+        env:
+          APK_SOURCE_SHA: ${{ steps.candidate.outputs.sha }}
+          CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+        run: |
+          python3 - <<'PY'
+          import glob, hashlib, json, os, re, shutil, subprocess
+          from pathlib import Path
+          tools = max(glob.glob(os.environ['ANDROID_HOME'] + '/build-tools/*'), key=lambda p: tuple(int(x) for x in Path(p).name.split('.') if x.isdigit()))
+          source = Path('build/app/outputs/flutter-apk/app-release.apk')
+          if os.environ['CANDIDATE_SHA256']:
+              assert hashlib.sha256(source.read_bytes()).hexdigest() == os.environ['CANDIDATE_SHA256']
+          signature = subprocess.check_output([tools + '/apksigner', 'verify', '--verbose', '--print-certs', str(source)], text=True)
+          print(signature, flush=True)
+          expected = '1f71687617118ec112b1570bf71d8dc39e78a9d2c9f4dd13f098678897ce2425'
+          fingerprints = re.findall(r'certificate SHA-256 digest:\s*([0-9a-fA-F:]+)', signature)
+          assert 'Number of signers: 1' in signature and fingerprints
+          assert {value.replace(':', '').lower() for value in fingerprints} == {expected}, 'Unexpected APK signing certificate'
+          subprocess.run([tools + '/zipalign', '-c', '-P', '16', '4', str(source)], check=True)
+          metadata = subprocess.check_output([tools + '/aapt', 'dump', 'badging', str(source)], text=True)
+          assert "name='io.github.krolbot.nfcspool'" in metadata
+          assert "versionName='0.2.0'" in metadata and "versionCode='4'" in metadata
+          for abi in ('arm64-v8a', 'armeabi-v7a', 'x86_64'):
+              assert abi in metadata
+          Path('dist').mkdir()
+          target = Path('dist/NFC-Spool-VO-0.2.0.apk')
+          shutil.copyfile(source, target)
+          digest = hashlib.sha256(target.read_bytes()).hexdigest()
+          Path('dist/SHA256SUMS').write_text(f'{digest}  {target.name}\n')
+          report = {'sourceCommit': os.environ['APK_SOURCE_SHA'], 'verificationCommit': os.environ['GITHUB_SHA'], 'package': 'io.github.krolbot.nfcspool', 'version': '0.2.0', 'versionCode': 4, 'sha256': digest, 'size': target.stat().st_size, 'certificateSha256': expected, 'abis': ['arm64-v8a', 'armeabi-v7a', 'x86_64']}
+          Path('dist/build-info.json').write_text(json.dumps(report, indent=2) + '\n')
+          print(json.dumps(report, indent=2))
+          print(signature)
+          PY
+      - name: Preserve candidate if verification fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unverified-apk-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -f android/key.properties android/app/release.p12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NFC-Spool-VO-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30

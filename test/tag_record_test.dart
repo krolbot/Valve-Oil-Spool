@@ -38,6 +38,29 @@ void main() {
     expect(restored.qidiData!.rawBlock, record.qidiData!.rawBlock);
   });
 
+  test('TagRecord keeps Valve Oil QIDI data for rewrite and export', () {
+    final now = DateTime(2026, 10, 22, 14);
+    final record = TagRecord(
+      id: 'vo1',
+      name: 'QIDI PLA Basic White',
+      type: TagRecordType.qidi,
+      createdAt: now,
+      updatedAt: now,
+      qidiData: QidiTagData.valveOil(
+        filamentId: 'QFA00',
+        filamentName: 'QIDI PLA Basic',
+        colors: const [0xFFFFFF],
+      ),
+    );
+
+    final restored = TagRecord.fromJson(record.toJson());
+
+    expect(restored?.qidiData?.isValveOil, isTrue);
+    expect(restored?.qidiData?.filamentId, 'QFA00');
+    expect(restored?.qidiData?.filamentName, 'QIDI PLA Basic');
+    expect(restored?.qidiData?.colors, [0xFFFFFF]);
+  });
+
   test('TagRecord rejects unknown type', () {
     final restored = TagRecord.fromJson({
       'id': '1',

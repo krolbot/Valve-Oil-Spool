@@ -192,6 +192,12 @@ class RecordRepository extends ChangeNotifier {
   }
 
   String _qidiName(QidiPrinterModel model, QidiTagData data) {
+    if (data.isValveOil) {
+      final brand = data.filamentId == null
+          ? 'Valve Oil'
+          : qidiValveOilById(data.filamentId!)?.brand ?? 'Valve Oil';
+      return '$brand ${data.displayMaterial()}';
+    }
     final material = qidiMaterialById(data.materialId, model);
     final color = qidiColorById(data.colorId);
     final printer = model == QidiPrinterModel.q2 ? 'Q2' : 'Plus 4';

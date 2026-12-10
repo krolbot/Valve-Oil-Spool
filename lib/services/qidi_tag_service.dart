@@ -20,41 +20,72 @@ class QidiTagService {
   Future<QidiTagData> read() {
     return _withTag((info) async {
       _requireClassic(info);
-      final block = await transport.readMifareBlock(
-        qidiDataBlock,
-        Uint8List.fromList(qidiDefaultKeyA),
-      );
-      if (block.length < qidiBlockSize) {
-        throw QidiTagException(
-          'Метка вернула ${block.length} байт вместо $qidiBlockSize.',
-        );
-      }
-      return QidiTagData.fromBlock(
-        block,
+      final blocks = await _readArea();
+      return QidiTagData.fromBlocks(
+        blocks[0],
+        nameField: Uint8List.fromList([...blocks[1], ...blocks[2]]),
         uid: info.uid.isEmpty ? null : info.uid,
       );
     });
   }
 
   Future<void> write(QidiTagData data) {
-    final expected = data.toBlock();
+    final expected = data.toBlocks();
     return _withTag((info) async {
       _requireClassic(info);
-      await transport.writeMifareBlock(
-        qidiDataBlock,
-        expected,
-        Uint8List.fromList(qidiDefaultKeyA),
-      );
-
-      final readBack = await transport.readMifareBlock(
-        qidiDataBlock,
-        Uint8List.fromList(qidiDefaultKeyA),
-      );
-      if (!_blockMatches(readBack, expected)) {
-        throw QidiTagException('Проверка после записи не совпала.');
+      final current = await _readArea();
+      if (!_isQidiArea(current)) {
+        throw QidiTagException(
+          'Метка содержит данные другого формата в блоках 4–6. Запись отменена.',
+        );
+      }
+      for (var index = 0; index < expected.length; index++) {
+        await transport.writeMifareBlock(
+          qidiDataBlock + index,
+          expected[index],
+          Uint8List.fromList(qidiDefaultKeyA),
+        );
+      }
+      final readBack = await _readArea();
+      for (var index = 0; index < expected.length; index++) {
+        if (!_blockMatches(readBack[index], expected[index])) {
+          throw QidiTagException('Проверка после записи не совпала.');
+        }
       }
     });
   }
+
+  Future<List<Uint8List>> _readArea() async {
+    final blocks = <Uint8List>[];
+    for (var block = qidiDataBlock; block <= qidiValveOilNameLastBlock; block++) {
+      final value = await transport.readMifareBlock(
+        block,
+        Uint8List.fromList(qidiDefaultKeyA),
+      );
+      if (value.length < qidiBlockSize) {
+        throw QidiTagException(
+          'Метка вернула ${value.length} байт вместо $qidiBlockSize.',
+        );
+      }
+      blocks.add(Uint8List.fromList(value.sublist(0, qidiBlockSize)));
+    }
+    return blocks;
+  }
+
+  bool _isQidiArea(List<Uint8List> blocks) {
+    final block = blocks[0];
+    final names = Uint8List.fromList([...blocks[1], ...blocks[2]]);
+    final qidiBlock = _isBlank(block) ||
+        isQidiLegacyBlock(block) ||
+        isQidiValveOilBlock(block);
+    final qidiNames =
+        (_isBlank(blocks[1]) && _isBlank(blocks[2])) ||
+        qidiValveOilNameFromField(names) != null;
+    return qidiBlock && qidiNames;
+  }
+
+  bool _isBlank(Uint8List block) =>
+      block.every((byte) => byte == 0 || byte == 0xFF);
 
   void _requireClassic(NfcTagInfo info) {
     if (info.kind != NfcTagKind.mifareClassic) {
@@ -84,13 +115,9 @@ class QidiTagService {
   }
 
   bool _blockMatches(Uint8List actual, Uint8List expected) {
-    if (actual.length < expected.length) {
-      return false;
-    }
+    if (actual.length < expected.length) return false;
     for (var i = 0; i < expected.length; i++) {
-      if (actual[i] != expected[i]) {
-        return false;
-      }
+      if (actual[i] != expected[i]) return false;
     }
     return true;
   }

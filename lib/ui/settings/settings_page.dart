@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_state.dart';
 import '../../data/openspool/openspool_data.dart';
+import '../../data/qidi/qidi_data.dart';
 import '../../data/qidi/qidi_lists_store.dart';
 import '../../l10n/app_translations.dart';
 import '../snapmaker/snapmaker_section.dart';
@@ -126,7 +127,12 @@ class _SettingsPageState extends State<SettingsPage> {
         LText('Списки', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 4),
         LText(
-          'QIDI: ${lists.materialsFor(app.qidiModel).length} материалов · '
+          'Valve Oil: $qidiValveOilCatalogCount материалов · '
+          '${qidiValveOilCatalog.map((item) => item.brand).toSet().length} брендов.',
+        ),
+        const SizedBox(height: 4),
+        LText(
+          'QIDI legacy: ${lists.materialsFor(app.qidiModel).length} материалов · '
           '24 цвета · 2 производителя.',
         ),
         const SizedBox(height: 4),

@@ -68,6 +68,10 @@ class AppTranslations {
   };
 
   static const Map<String, String> _en = {
+    'Все производители': 'All manufacturers',
+    'Для принтеров с Valve Oil.': 'For printers running Valve Oil.',
+    'Для стандартных меток QIDI с индексами материалов.': 'For standard QIDI tags with indexed materials.',
+    'Приложите MIFARE Classic 1K к телефону.': 'Hold a MIFARE Classic 1K tag against the phone.',
     'NFC/Spool': 'NFC/Spool',
     'NFC': 'NFC',
     'Проверить NFC': 'Check NFC',
@@ -132,6 +136,17 @@ class AppTranslations {
     'Читаю…': 'Reading…',
     'Метка прочитана': 'Tag read',
     'Запись QIDI-метки': 'Write QIDI tag',
+    'Запись Valve Oil': 'Write Valve Oil tag',
+    'Выберите материал, бренд и цвет для QIDI Box.':
+        'Choose a material, brand, and color for QIDI Box.',
+    'Valve Oil': 'Valve Oil',
+    'QIDI legacy': 'QIDI legacy',
+    'Материал или бренд': 'Material or brand',
+    'Ничего не найдено': 'No matches found',
+    'Другие форматы меток не перезаписываются.':
+        'Other tag formats are not overwritten.',
+    'Будут записаны блоки 4–6; имя Valve Oil будет удалено.':
+        'Blocks 4–6 will be written; the Valve Oil name will be cleared.',
     'Будут записаны блок 4 и нули в байтах 3–15.':
         'Block 4 will be written; bytes 3–15 will be zeroed.',
     'Модель принтера': 'Printer model',
@@ -241,12 +256,17 @@ class AppTranslations {
     'Файл сохранён': 'File saved',
     'импортированный список': 'imported list',
     'материалов': 'materials',
+    ' брендов.': ' brands.',
+    'QIDI legacy: ': 'QIDI legacy: ',
     'активных слотов': 'active slots',
     'занят': 'busy',
     'будет удалена.': 'will be deleted.',
     'Проверка после записи OpenSpool не совпала.':
         'OpenSpool write verification failed.',
     'Проверка после записи не совпала.': 'Write verification failed.',
+    'Метка содержит данные другого формата в блоках 4–6. Запись отменена.':
+        'The tag has another data format in blocks 4–6. Writing was cancelled.',
+    'В блоке Valve Oil нет цвета.': 'Valve Oil block has no color.',
     'Не удалось получить статус U1': 'Could not get U1 status',
     'В ответе U1 нет filament_detect.info':
         'U1 response has no filament_detect.info',
