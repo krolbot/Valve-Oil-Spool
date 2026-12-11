@@ -5,6 +5,7 @@ class AppTranslations {
     if (language == AppLanguage.ru) {
       return source;
     }
+    if (source == 'г') return 'g';
     final exact = _en[source];
     if (exact != null) {
       return exact;
@@ -70,6 +71,178 @@ class AppTranslations {
   };
 
   static const Map<String, String> _en = {
+    'Подключить принтер': 'Connect printer',
+    'Назначение слота изменилось. Обновите состояние и подтвердите заново.':
+        'The slot assignment changed. Refresh and confirm again.',
+    'Не удалось получить состояние принтера.':
+        'Could not retrieve printer status',
+
+    "Название на метке": "Name on tag",
+    "Название должно занимать 1–28 байт UTF-8":
+        "Name must use 1–28 UTF-8 bytes",
+    "Переместить цвет вверх": "Move color up",
+    "Добавлено": "Added",
+    "Данные изменились на сервере. Обновите катушку перед редактированием.":
+        "Data changed on the server. Refresh before editing.",
+    "У филамента не задан цвет. Укажите его в Spoolman перед переносом.":
+        "Set the filament color in Spoolman before importing.",
+    "Формат метки поддерживает не больше четырёх цветов.":
+        "This tag format supports up to four colors.",
+    "Некорректный цвет в Spoolman.": "Invalid color in Spoolman.",
+    "Valve Oil не хранит прозрачность цвета. Измените цвет или используйте OpenSpool U1.": "Valve Oil does not store transparency. Change the color or use OpenSpool U1.",
+    "Стандартный OpenSpool хранит один цвет. Выберите профиль U1 для многоцветного пластика.": "Standard OpenSpool stores one color. Choose U1 for multicolor filament.",
+    "OpenSpool U1 хранит одну прозрачность для всех цветов.":
+        "OpenSpool U1 stores one alpha value for all colors.",
+    "У филамента не задан материал.": "The filament has no material.",
+    "Для U1 укажите номинальный вес филамента и диаметр в Spoolman.":
+        "For U1, set nominal filament weight and diameter in Spoolman.",
+    "Доступ запрещён. Проверьте API-ключ Moonraker.":
+        "Access denied. Check the Moonraker API key.",
+    "Объект или функция не найдены. Проверьте версии Spoolman и Valve Oil.": "Object or feature not found. Check the Spoolman and Valve Oil versions.",
+    "Эта NFC-метка уже связана с другой катушкой. Связь не изменена.":
+        "This NFC tag already belongs to another spool. No link was changed.",
+    "Spoolman отклонил значения полей. Проверьте введённые данные.":
+        "Spoolman rejected the field values. Check your input.",
+    "Принтер не подключён к Spoolman.":
+        "The printer is not connected to Spoolman.",
+    "Вес должен быть неотрицательным числом.":
+        "Weight must be a nonnegative number.",
+    "Spoolman не подтвердил привязку метки.":
+        "Spoolman did not confirm the tag link.",
+    "Ответ на запись не получен. Обновите данные перед повтором: изменение могло сохраниться.": "No write response received. Refresh before retrying: the change may have been saved.",
+    "Принтер не ответил вовремя.": "The printer did not respond in time.",
+    "Ответ сервера слишком большой.": "The server response is too large.",
+
+    "Создано": "Created",
+    "Филамент": "Filament",
+    "ID филамента": "Filament ID",
+    "ID производителя": "Vendor ID",
+    "Название": "Name",
+    "Плотность, г/см³": "Density, g/cm³",
+    "Цена": "Price",
+    "Валюта": "Currency",
+    "Номинальный вес пластика, г": "Nominal filament weight, g",
+    "Начальный вес пластика, г": "Initial filament weight, g",
+    "Вес пустой катушки, г": "Empty spool weight, g",
+    "Остаток, г": "Remaining weight, g",
+    "Израсходовано, г": "Used weight, g",
+    "Остаток, мм": "Remaining length, mm",
+    "Израсходовано, мм": "Used length, mm",
+    "Первое использование": "First used",
+    "Последнее использование": "Last used",
+    "Комментарий": "Comment",
+    "Расположение": "Location",
+    "Партия": "Lot number",
+    "Артикул": "Article number",
+    "Внешний ID": "External ID",
+    "В архиве": "Archived",
+    "Цвет HEX (RGB/RGBA)": "HEX color (RGB/RGBA)",
+    "Цвета HEX через запятую": "HEX colors, comma separated",
+    "Направление цветов": "Color direction",
+    "Температура сопла, °C": "Nozzle temperature, °C",
+    "Температура стола, °C": "Bed temperature, °C",
+    "Дополнительные поля": "Custom fields",
+    "Метки": "Tags",
+    "Формат": "Format",
+    "ID катушки": "Spool ID",
+    "Последнее чтение": "Last seen",
+    "Обязательное поле": "Required field",
+    "Введите допустимое число": "Enter a valid number",
+    "Дата: YYYY-MM-DD или ISO 8601": "Date: YYYY-MM-DD or ISO 8601",
+    "Цвет: 6 или 8 шестнадцатеричных цифр без #":
+        "Color: 6 or 8 hexadecimal digits without #",
+    "Укажите один цвет": "Enter one color",
+    "Диапазон: минимум .. максимум": "Range: minimum .. maximum",
+    "Минимум больше максимума": "Minimum exceeds maximum",
+    "Этот тип поля не поддерживается": "This field type is not supported",
+    "Измените либо остаток, либо израсходованный вес, но не оба сразу":
+        "Change remaining or used weight, not both at once",
+    "Выберите значение дополнительного поля": "Select a custom field value",
+    "Не задано": "Not set",
+    "Изменить данные": "Edit data",
+    "Подготовить метку": "Prepare tag",
+    "Связать NFC-метку": "Link NFC tag",
+    "Внешняя катушка": "External spool",
+    "Подтвердить": "Confirm",
+    "Не удалось выполнить операцию. Обновите данные перед повтором.":
+        "Operation failed. Refresh before retrying.",
+    "Принтер печатает или приостановлен.": "The printer is printing or paused.",
+    "Убрать назначение катушки?": "Clear spool assignment?",
+    "Назначить катушку слоту?": "Assign spool to slot?",
+    "Для запоминания NFC-метки сначала дайте Box прочитать её в этом слоте.":
+        "To remember the NFC tag, let the Box read it in this slot first.",
+    "Вес катушки с пластиком, г": "Gross spool weight, g",
+    "Изменить общие данные?": "Edit shared data?",
+    "Изменение затронет все катушки с этим филаментом или производителем.":
+        "This affects all spools using this filament or vendor.",
+    "Связать NFC-метку?": "Link NFC tag?",
+    "Связь сохраняется в Spoolman. Назначение слоту Valve Oil выполняется отдельно.":
+        "The link is saved in Spoolman. Valve Oil slot assignment is separate.",
+    "Формат метки": "Tag format",
+    "Выберите профиль Valve Oil": "Choose a Valve Oil profile",
+    "Выбрать": "Select",
+    "API-ключ Moonraker (необязательно)": "Moonraker API key (optional)",
+    "Не удалось сохранить подключение.": "Could not save the connection.",
+    "Не удалось прочитать сохранённый ключ. Подключитесь заново.":
+        "Could not read the saved key. Reconnect.",
+    "Приложите метку к телефону": "Hold the tag against your phone",
+    "Считывается только UID. Данные метки не изменяются.":
+        "Only the UID is read. Tag contents are unchanged.",
+    "Не удалось прочитать UID. Приложите метку ещё раз.":
+        "Could not read UID. Hold the tag again.",
+    "Загружен слот": "Loaded slot",
+    "Активная катушка": "Active spool",
+    "Ожидают отправки": "Pending reports",
+    "На странице": "On this page",
+    "Всего катушек": "Total spools",
+    "Без названия": "Unnamed",
+    "Spoolman должен быть настроен на принтере. Укажите адрес Moonraker.": "Uses this printer’s Moonraker proxy; Moonraker must already have Spoolman configured.",
+    "Поиск по названию филамента": "Search spool inventory",
+    "Показывать архивные катушки": "Include archived spools",
+    "Архивные катушки нельзя назначить принтеру.":
+        "Archived spools remain visible but cannot be assigned.",
+    "Обновить": "Refresh",
+    "Назад": "Previous",
+    "Далее": "Next",
+    "Нажмите «Обновить», чтобы загрузить катушки.":
+        "Tap Refresh to load spools.",
+    "Катушки не найдены.": "No matching spools.",
+    "Адрес Moonraker": "Moonraker URL",
+    "Подключить": "Connect",
+    "Spoolman подключён": "Server connected",
+    "Spoolman недоступен": "Server disconnected",
+    "Состояние принтера ещё не загружено.":
+        "Printer status has not been loaded.",
+    "Учёт настроен для активной катушки Moonraker.":
+        "Accounting is active for Moonraker’s current spool.",
+    "Нет активной катушки для учёта расхода.": "Usage tracking is not active.",
+    "Архивную катушку нельзя назначить принтеру.":
+        "Archived spools cannot be assigned.",
+    "Изменить катушку": "Edit spool",
+    "Взвесить катушку": "Correct measured weight",
+    "Изменить филамент": "Edit shared filament",
+    "Изменить производителя": "Edit shared vendor",
+    "Слоты принтера": "Printer slot binding",
+    "Выберите слот. Повторный выбор назначенного слота убирает связь.":
+        "VO Box binding is separate from Spoolman hardware tag linking.",
+    "Укажите адрес Moonraker с http:// или https://.":
+        "Enter an http:// or https:// Moonraker address.",
+    "Spoolman вернул некорректный список катушек.":
+        "Spoolman returned an invalid spool list.",
+    "Spoolman вернул некорректные описания дополнительных полей.":
+        "Spoolman returned invalid custom field definitions.",
+    "На принтере не найден модуль vo_spoolman.":
+        "Valve Oil Spoolman module is not installed on this printer.",
+    "Принтер не подтвердил назначение катушки.":
+        "The printer did not confirm the requested slot assignment.",
+    "Moonraker вернул некорректный ответ.": "Moonraker returned invalid JSON.",
+    "Принтер вернул некорректный ответ.": "The printer returned invalid JSON.",
+    "Не удалось подключиться к принтеру. Проверьте адрес Moonraker.":
+        "Could not reach the printer. Check the Moonraker address.",
+    "Spoolman вернул некорректные данные.":
+        "Spoolman returned an invalid object.",
+    "Запрос к Moonraker не выполнен.": "Moonraker request failed.",
+
     'Метки филамента': 'Filament tags',
     'Открыть метку': 'Open tag',
     'Выберите формат, нажмите «Прочитать метку» или «Записать метку» и приложите метку к NFC-антенне телефона.': 'Choose a format, tap “Read tag” or “Write tag”, then hold the tag against the phone’s NFC antenna.',

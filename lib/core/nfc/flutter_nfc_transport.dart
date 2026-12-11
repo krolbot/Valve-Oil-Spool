@@ -11,14 +11,13 @@ class FlutterNfcTagTransport implements NfcTagTransport {
   Future<NfcTagInfo> open({
     Duration timeout = const Duration(seconds: 20),
   }) async {
+    _open = true;
     final tag = await FlutterNfcKit.poll(
       timeout: timeout,
       androidCheckNDEF: false,
       readIso14443B: false,
       readIso15693: false,
     );
-    _open = true;
-
     return NfcTagInfo(
       kind: switch (tag.type) {
         NFCTagType.mifare_classic => NfcTagKind.mifareClassic,

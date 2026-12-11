@@ -49,7 +49,7 @@ void main() {
         expect(h.app.homeTab, 2);
         await h.capture('home-records-empty');
         await h.tapText('Настройки', 'Settings');
-        expect(h.app.homeTab, 3);
+        expect(h.app.homeTab, 4);
         await h.capture('home-settings');
 
         for (final availability in [
@@ -371,7 +371,8 @@ void main() {
       for (final (label, i) in [
         ('Метка', 1),
         ('Данные', 2),
-        ('Настройки', 3),
+        ('Spoolman', 3),
+        ('Настройки', 4),
         ('NFC', 0),
       ]) {
         await h.tapText(label, label);

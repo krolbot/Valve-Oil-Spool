@@ -123,15 +123,15 @@ jobs:
           assert "name='io.github.krolbot.vospool'" in metadata
           assert "launchable-activity: name='io.github.krolbot.vospool.MainActivity'" in metadata
           assert "application-label:'VO Spool'" in metadata
-          assert "versionName='0.2.1'" in metadata and "versionCode='5'" in metadata
+          assert "versionName='0.3.0'" in metadata and "versionCode='6'" in metadata
           for abi in ('arm64-v8a', 'armeabi-v7a', 'x86_64'):
               assert abi in metadata
           Path('dist').mkdir()
-          target = Path('dist/VO-Spool-0.2.1.apk')
+          target = Path('dist/VO-Spool-0.3.0.apk')
           shutil.copyfile(source, target)
           digest = hashlib.sha256(target.read_bytes()).hexdigest()
           Path('dist/SHA256SUMS').write_text(f'{digest}  {target.name}\n')
-          report = {'sourceCommit': os.environ['APK_SOURCE_SHA'], 'verificationCommit': os.environ['GITHUB_SHA'], 'package': 'io.github.krolbot.vospool', 'version': '0.2.1', 'versionCode': 5, 'sha256': digest, 'size': target.stat().st_size, 'certificateSha256': expected, 'abis': ['arm64-v8a', 'armeabi-v7a', 'x86_64']}
+          report = {'sourceCommit': os.environ['APK_SOURCE_SHA'], 'verificationCommit': os.environ['GITHUB_SHA'], 'package': 'io.github.krolbot.vospool', 'version': '0.3.0', 'versionCode': 6, 'sha256': digest, 'size': target.stat().st_size, 'certificateSha256': expected, 'abis': ['arm64-v8a', 'armeabi-v7a', 'x86_64']}
           Path('dist/build-info.json').write_text(json.dumps(report, indent=2) + '\n')
           print(json.dumps(report, indent=2))
           print(signature)

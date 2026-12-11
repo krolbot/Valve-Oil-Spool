@@ -63,6 +63,16 @@ class _SettingsPageState extends State<SettingsPage> {
           },
         ),
         const SizedBox(height: 28),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const LText('Spoolman'),
+          subtitle: LText(
+            app.moonrakerUrl.isEmpty ? 'Подключить принтер' : app.moonrakerUrl,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => app.homeTab = 3,
+        ),
+        const SizedBox(height: 16),
         LText('QIDI legacy', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 12),
         Card(

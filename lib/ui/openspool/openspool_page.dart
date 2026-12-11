@@ -23,7 +23,8 @@ import '../widgets/alpha_picker_dialog.dart';
 import '../widgets/color_picker_dialog.dart';
 
 class OpenSpoolPage extends StatefulWidget {
-  const OpenSpoolPage({this.transport, super.key});
+  const OpenSpoolPage({this.transport, this.initialData, super.key});
+  final OpenSpoolTagData? initialData;
   final NfcTagTransport? transport;
 
   @override
@@ -35,6 +36,7 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
   late final TabController _tabController = TabController(
     length: 2,
     vsync: this,
+    initialIndex: widget.initialData == null ? 0 : 1,
   );
 
   late final TextEditingController _colorCtrl = TextEditingController(
@@ -72,6 +74,25 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
   bool _busy = false;
   String? _readError;
   String? _writeError;
+
+  @override
+  void initState() {
+    super.initState();
+    final data = widget.initialData;
+    if (data == null) return;
+    _brand = data.brand ?? '';
+    _material = data.type;
+    _subtype = data.subtype ?? '';
+    _colorCtrl.text = data.colorHex;
+    _alphaCtrl.text = data.alpha ?? 'FF';
+    _minCtrl.text = data.minTemp?.toString() ?? '';
+    _maxCtrl.text = data.maxTemp?.toString() ?? '';
+    _bedMinCtrl.text = data.bedMinTemp?.toString() ?? '';
+    _bedMaxCtrl.text = data.bedMaxTemp?.toString() ?? '';
+    _weightCtrl.text = data.weight?.toString() ?? '';
+    _diameterCtrl.text = data.diameter?.toString() ?? '';
+    _extraCtrl.text = data.additionalColorHexes.join(', ');
+  }
 
   @override
   void dispose() {
@@ -289,12 +310,9 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
             label: LText('Бренд'),
             border: OutlineInputBorder(),
           ),
-          items: openSpoolManufacturers
+          items: {...openSpoolManufacturers.map((v) => v.name), _brand}
               .map(
-                (brand) => DropdownMenuItem(
-                  value: brand.name,
-                  child: LText(brand.name),
-                ),
+                (brand) => DropdownMenuItem(value: brand, child: LText(brand)),
               )
               .toList(),
           onChanged: (value) {
@@ -312,12 +330,10 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
             label: LText('Материал'),
             border: OutlineInputBorder(),
           ),
-          items: openSpoolMaterials
+          items: {...openSpoolMaterials.map((v) => v.name), _material}
               .map(
-                (material) => DropdownMenuItem(
-                  value: material.name,
-                  child: LText(material.name),
-                ),
+                (material) =>
+                    DropdownMenuItem(value: material, child: LText(material)),
               )
               .toList(),
           onChanged: (value) {

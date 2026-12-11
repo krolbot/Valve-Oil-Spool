@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../widgets/color_picker_dialog.dart';
@@ -19,7 +21,8 @@ import '../../l10n/app_translations.dart';
 import '../../services/qidi_tag_service.dart';
 
 class QidiPage extends StatefulWidget {
-  const QidiPage({this.transport, super.key});
+  const QidiPage({this.transport, this.initialWrite = false, super.key});
+  final bool initialWrite;
   final NfcTagTransport? transport;
 
   @override
@@ -57,10 +60,13 @@ class _QidiPageState extends State<QidiPage> {
     final valveOilMaterial =
         qidiValveOilById(appState.qidiValveOilId ?? 'QFA00') ??
         qidiValveOilCatalog.first;
-    final valveOilColor = qidiRgbFromHex(appState.qidiValveOilColor);
+    final valveOilColors = appState.qidiValveOilColors
+        .map(qidiRgbFromHex)
+        .toList(growable: false);
 
     return DefaultTabController(
       length: 2,
+      initialIndex: widget.initialWrite ? 1 : 0,
       child: Column(
         children: [
           TabBar(
@@ -82,7 +88,7 @@ class _QidiPageState extends State<QidiPage> {
                   selectedManufacturer: selectedManufacturer,
                   format: format,
                   valveOilMaterial: valveOilMaterial,
-                  valveOilColor: valveOilColor,
+                  valveOilColors: valveOilColors,
                   available: available,
                   nfcBusy: nfcBusy,
                   writeError: _writeError,
@@ -163,7 +169,7 @@ class _QidiPageState extends State<QidiPage> {
     required QidiManufacturer selectedManufacturer,
     required QidiTagFormat format,
     required QidiValveOilMaterial valveOilMaterial,
-    required int valveOilColor,
+    required List<int> valveOilColors,
     required bool available,
     required bool nfcBusy,
     required String? writeError,
@@ -171,7 +177,7 @@ class _QidiPageState extends State<QidiPage> {
     if (format == QidiTagFormat.valveOil) {
       return _buildValveOilWriteTab(
         material: valveOilMaterial,
-        color: valveOilColor,
+        colors: valveOilColors,
         available: available,
         nfcBusy: nfcBusy,
         writeError: writeError,
@@ -346,15 +352,17 @@ class _QidiPageState extends State<QidiPage> {
 
   Widget _buildValveOilWriteTab({
     required QidiValveOilMaterial material,
-    required int color,
+    required List<int> colors,
     required bool available,
     required bool nfcBusy,
     required String? writeError,
   }) {
+    final name = context.watch<AppState>().qidiValveOilName ?? material.name;
+    final nameValid = name.isNotEmpty && utf8.encode(name).length <= 28;
     final preview = QidiTagData.valveOil(
       filamentId: material.id,
-      filamentName: material.name,
-      colors: [color],
+      filamentName: name,
+      colors: colors,
     );
     return VoList(
       children: [
@@ -379,35 +387,84 @@ class _QidiPageState extends State<QidiPage> {
         const SizedBox(height: 8),
         ValveOilMaterialPicker(
           selected: material,
-          onChanged: (value) =>
-              context.read<AppState>().qidiValveOilId = value.id,
+          onChanged: (value) {
+            final app = context.read<AppState>();
+            app.qidiValveOilId = value.id;
+            app.qidiValveOilName = value.name;
+          },
         ),
         const SizedBox(height: 16),
-        const LText('Цвет'),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          key: const ValueKey('valve-oil-color-picker'),
-          onPressed: _busy
-              ? null
-              : () async {
-                  final hex = await showDialog<String>(
-                    context: context,
-                    builder: (_) =>
-                        ColorPickerDialog(selectedHex: qidiRgbHex(color)),
-                  );
-                  if (hex != null && mounted) {
-                    context.read<AppState>().qidiValveOilColor = hex;
-                  }
-                },
-          child: Row(
-            children: [
-              _RgbDot(color: color),
-              const SizedBox(width: 12),
-              Expanded(child: LText(qidiRgbHex(color))),
-              const Icon(Icons.colorize_outlined),
-            ],
+        TextFormField(
+          key: ValueKey('valve-oil-name-${material.id}'),
+          initialValue: name,
+          decoration: InputDecoration(
+            label: const LText('Название на метке'),
+            errorText: nameValid
+                ? null
+                : context.tr('Название должно занимать 1–28 байт UTF-8'),
           ),
+          onChanged: (value) =>
+              context.read<AppState>().qidiValveOilName = value,
         ),
+        const SizedBox(height: 16),
+        const LText('Цвета (до 4)'),
+        const SizedBox(height: 8),
+        for (var index = 0; index < colors.length; index++) ...[
+          OutlinedButton(
+            key: index == 0
+                ? const ValueKey('valve-oil-color-picker')
+                : ValueKey('valve-oil-color-picker-$index'),
+            onPressed: _busy ? null : () => _editValveOilColor(index, colors),
+            child: Row(
+              children: [
+                _RgbDot(color: colors[index]),
+                const SizedBox(width: 12),
+                Expanded(child: LText(qidiRgbHex(colors[index]))),
+                if (index > 0)
+                  IconButton(
+                    tooltip: context.tr('Переместить цвет вверх'),
+                    icon: const Icon(Icons.arrow_upward),
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            final next = colors.map(qidiRgbHex).toList();
+                            final previous = next[index - 1];
+                            next[index - 1] = next[index];
+                            next[index] = previous;
+                            context.read<AppState>().qidiValveOilColors = next;
+                          },
+                  ),
+                if (colors.length > 1)
+                  IconButton(
+                    tooltip: 'Удалить цвет',
+                    onPressed: _busy
+                        ? null
+                        : () => context.read<AppState>().qidiValveOilColors = [
+                            ...colors.take(index).map(qidiRgbHex),
+                            ...colors.skip(index + 1).map(qidiRgbHex),
+                          ],
+                    icon: const Icon(Icons.remove_circle_outline),
+                  ),
+                const Icon(Icons.colorize_outlined),
+              ],
+            ),
+          ),
+          if (index + 1 < colors.length) const SizedBox(height: 8),
+        ],
+        if (colors.length < 4) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('valve-oil-add-color'),
+            onPressed: _busy
+                ? null
+                : () => context.read<AppState>().qidiValveOilColors = [
+                    ...colors.map(qidiRgbHex),
+                    '#FFFFFF',
+                  ],
+            icon: const Icon(Icons.add),
+            label: const LText('Добавить цвет'),
+          ),
+        ],
         const SizedBox(height: 16),
         VoTechnical(
           title: 'Предпросмотр блока 4',
@@ -415,7 +472,7 @@ class _QidiPageState extends State<QidiPage> {
         ),
         const SizedBox(height: 16),
         FilledButton.icon(
-          onPressed: _busy || !available || nfcBusy
+          onPressed: !nameValid || _busy || !available || nfcBusy
               ? null
               : () => _write(preview),
           icon: _busy
@@ -432,12 +489,23 @@ class _QidiPageState extends State<QidiPage> {
         ],
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: _busy ? null : () => _saveData(preview),
+          onPressed: !nameValid || _busy ? null : () => _saveData(preview),
           icon: const Icon(Icons.save_outlined),
           label: const LText('Сохранить в данные'),
         ),
       ],
     );
+  }
+
+  Future<void> _editValveOilColor(int index, List<int> colors) async {
+    final hex = await showDialog<String>(
+      context: context,
+      builder: (_) => ColorPickerDialog(selectedHex: qidiRgbHex(colors[index])),
+    );
+    if (hex == null || !mounted) return;
+    final next = colors.map(qidiRgbHex).toList();
+    next[index] = hex;
+    context.read<AppState>().qidiValveOilColors = next;
   }
 
   Future<void> _read() async {

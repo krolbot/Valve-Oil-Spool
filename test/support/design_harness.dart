@@ -366,8 +366,8 @@ void mockPackageInfo() {
         (call) async => {
           'appName': 'VO Spool',
           'packageName': 'io.github.krolbot.vospool',
-          'version': '0.2.1',
-          'buildNumber': '5',
+          'version': '0.3.0',
+          'buildNumber': '6',
           'buildSignature': '',
         },
       );

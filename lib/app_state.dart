@@ -81,6 +81,9 @@ class AppState extends ChangeNotifier {
   static const String _qidiFormatKey = 'qidi_write_format';
   static const String _qidiValveOilIdKey = 'qidi_valve_oil_id';
   static const String _qidiValveOilColorKey = 'qidi_valve_oil_color';
+  static const String _qidiValveOilColorsKey = 'qidi_valve_oil_colors_v2';
+  static const String _moonrakerUrlKey = 'moonraker_url';
+  static const String _qidiValveOilNameKey = 'qidi_valve_oil_name';
 
   QidiPrinterModel _qidiModel = QidiPrinterModel.plus4;
   TagMode _mode = TagMode.qidi;
@@ -93,7 +96,17 @@ class AppState extends ChangeNotifier {
   int _qidiManufacturerId = 1;
   QidiTagFormat _qidiWriteFormat = QidiTagFormat.valveOil;
   String? _qidiValveOilId;
-  String _qidiValveOilColor = '#FFFFFF';
+  List<String> _qidiValveOilColors = ['#FFFFFF'];
+  String _moonrakerUrl = '';
+  String? _qidiValveOilName;
+  String? get qidiValveOilName => _qidiValveOilName;
+  set qidiValveOilName(String? value) {
+    if (_qidiValveOilName == value) return;
+    _qidiValveOilName = value;
+    notifyListeners();
+    unawaited(_persist());
+  }
+
   Future<void>? _loadFuture;
   bool _loaded = false;
 
@@ -107,16 +120,29 @@ class AppState extends ChangeNotifier {
       final profileName = prefs.getString(_osProfileKey);
       final tierName = prefs.getString(_osTierKey);
       final languageName = prefs.getString(_languageKey);
-      _homeTab = (prefs.getInt(_homeTabKey) ?? 0).clamp(0, 3);
+      _homeTab = (prefs.getInt(_homeTabKey) ?? 0).clamp(0, 4);
       _qidiMaterialId = prefs.getInt(_qidiMaterialKey);
       _qidiColorId = prefs.getInt(_qidiColorKey) ?? 1;
       _qidiManufacturerId = prefs.getInt(_qidiManufacturerKey) ?? 1;
       _qidiValveOilId = prefs.getString(_qidiValveOilIdKey);
-      final valveOilColor = prefs.getString(_qidiValveOilColorKey);
-      _qidiValveOilColor = valveOilColor != null &&
-              RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(valveOilColor)
-          ? valveOilColor.toUpperCase()
-          : '#FFFFFF';
+      _moonrakerUrl = prefs.getString(_moonrakerUrlKey) ?? '';
+      _qidiValveOilName = prefs.getString(_qidiValveOilNameKey);
+      final persistedColors = prefs.getStringList(_qidiValveOilColorsKey);
+      final validColors = persistedColors
+          ?.where((value) => RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value))
+          .map((value) => value.toUpperCase())
+          .take(4)
+          .toList();
+      if (validColors != null && validColors.isNotEmpty) {
+        _qidiValveOilColors = validColors;
+      } else {
+        final legacyColor = prefs.getString(_qidiValveOilColorKey);
+        _qidiValveOilColors =
+            legacyColor != null &&
+                RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(legacyColor)
+            ? [legacyColor.toUpperCase()]
+            : ['#FFFFFF'];
+      }
       final qidiFormatName = prefs.getString(_qidiFormatKey);
 
       if (modeName != null) {
@@ -134,7 +160,8 @@ class AppState extends ChangeNotifier {
             _qidiModel;
       }
       if (qidiFormatName != null) {
-        _qidiWriteFormat = QidiTagFormat.values
+        _qidiWriteFormat =
+            QidiTagFormat.values
                 .where((value) => value.name == qidiFormatName)
                 .firstOrNull ??
             _qidiWriteFormat;
@@ -192,7 +219,15 @@ class AppState extends ChangeNotifier {
       await prefs.setInt(_qidiColorKey, _qidiColorId);
       await prefs.setInt(_qidiManufacturerKey, _qidiManufacturerId);
       await prefs.setString(_qidiFormatKey, _qidiWriteFormat.name);
-      await prefs.setString(_qidiValveOilColorKey, _qidiValveOilColor);
+      await prefs.setStringList(_qidiValveOilColorsKey, _qidiValveOilColors);
+      await prefs.setString(_moonrakerUrlKey, _moonrakerUrl);
+      if (_qidiValveOilName == null) {
+        await prefs.remove(_qidiValveOilNameKey);
+      } else {
+        await prefs.setString(_qidiValveOilNameKey, _qidiValveOilName!);
+      }
+      // Retain a compatible first color for older versions of the app.
+      await prefs.setString(_qidiValveOilColorKey, _qidiValveOilColors.first);
       if (_qidiValveOilId == null) {
         await prefs.remove(_qidiValveOilIdKey);
       } else {
@@ -266,7 +301,7 @@ class AppState extends ChangeNotifier {
   int get homeTab => _homeTab;
 
   set homeTab(int value) {
-    final normalized = value.clamp(0, 3);
+    final normalized = value.clamp(0, 4);
     if (_homeTab == normalized) {
       return;
     }
@@ -317,13 +352,36 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  String get qidiValveOilColor => _qidiValveOilColor;
+  List<String> get qidiValveOilColors => List.unmodifiable(_qidiValveOilColors);
+
+  String get moonrakerUrl => _moonrakerUrl;
+
+  set moonrakerUrl(String value) {
+    final normalized = value.trim().replaceFirst(RegExp(r'/$'), '');
+    if (_moonrakerUrl == normalized) return;
+    _moonrakerUrl = normalized;
+    unawaited(_persist());
+    notifyListeners();
+  }
+
+  String get qidiValveOilColor => _qidiValveOilColors.first;
 
   set qidiValveOilColor(String value) {
-    if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(value)) return;
-    final normalized = value.toUpperCase();
-    if (_qidiValveOilColor == normalized) return;
-    _qidiValveOilColor = normalized;
+    qidiValveOilColors = [value];
+  }
+
+  set qidiValveOilColors(List<String> value) {
+    final normalized = value
+        .where((color) => RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(color))
+        .map((color) => color.toUpperCase())
+        .take(4)
+        .toList();
+    if (normalized.isEmpty ||
+        normalized.length == _qidiValveOilColors.length &&
+            listEquals(normalized, _qidiValveOilColors)) {
+      return;
+    }
+    _qidiValveOilColors = normalized;
     unawaited(_persist());
     notifyListeners();
   }

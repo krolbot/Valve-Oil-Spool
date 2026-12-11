@@ -12,12 +12,21 @@ class RecordSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final qidi = record.qidiData;
-    final hex =
-        record.openspoolData?.colorHex ??
-        (qidi != null && qidi.colors.isNotEmpty
-            ? qidiRgbHex(qidi.colors.first)
-            : qidiColorById(qidi?.colorId ?? -1)?.hex);
-    final value = int.tryParse((hex ?? '').replaceAll('#', ''), radix: 16);
+    final colors = record.openspoolData != null
+        ? [
+            record.openspoolData!.colorHex,
+            ...record.openspoolData!.additionalColorHexes,
+          ]
+        : qidi == null
+        ? <String>[]
+        : qidi.colors.isNotEmpty
+        ? qidi.colors.map(qidiRgbHex).toList()
+        : [qidiColorById(qidi.colorId)?.hex ?? ''];
+    final values = colors
+        .map((hex) => int.tryParse(hex.replaceAll('#', ''), radix: 16))
+        .whereType<int>()
+        .take(4)
+        .toList();
     return ExcludeSemantics(
       child: Container(
         width: size,
@@ -28,16 +37,23 @@ class RecordSwatch extends StatelessWidget {
           border: Border.all(color: VoDesign.line),
         ),
         child: Center(
-          child: value == null
+          child: values.isEmpty
               ? const Icon(Icons.sell_outlined)
-              : Container(
-                  width: size * .5,
-                  height: size * .5,
-                  decoration: BoxDecoration(
-                    color: Color(0xFF000000 | value),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: VoDesign.secondary),
-                  ),
+              : Wrap(
+                  spacing: 2,
+                  runSpacing: 2,
+                  children: [
+                    for (final value in values)
+                      Container(
+                        width: size * .25,
+                        height: size * .25,
+                        decoration: BoxDecoration(
+                          color: Color(0xFF000000 | value),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: VoDesign.secondary),
+                        ),
+                      ),
+                  ],
                 ),
         ),
       ),

@@ -8,6 +8,7 @@ import '../../l10n/app_translations.dart';
 import '../nfc/nfc_page.dart';
 import '../records/records_page.dart';
 import '../settings/settings_page.dart';
+import '../spoolman/spoolman_page.dart';
 import '../tag/tag_page.dart';
 import '../widgets/l_text.dart';
 import '../widgets/vo_design.dart';
@@ -88,6 +89,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   NfcPage(),
                   TagPage(),
                   RecordsPage(),
+                  SpoolmanPage(),
                   SettingsPage(),
                 ],
               );
@@ -110,6 +112,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       NavigationRailDestination(
                         icon: Icon(Icons.inventory_2_outlined),
                         label: LText('Данные'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.print_outlined),
+                        label: LText('Spoolman'),
                       ),
                       NavigationRailDestination(
                         icon: Icon(Icons.settings_outlined),
@@ -146,6 +152,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     icon: const Icon(Icons.inventory_2_outlined),
                     selectedIcon: const Icon(Icons.inventory_2),
                     label: t('Данные'),
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.print_outlined),
+                    selectedIcon: Icon(Icons.print),
+                    label: 'Spoolman',
                   ),
                   NavigationDestination(
                     icon: const Icon(Icons.settings_outlined),

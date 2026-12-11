@@ -1,0 +1,432 @@
+{
+  "Vendor": {
+    "id": {
+      "annotation": "int",
+      "field": "Field(description='Unique internal ID of this vendor.')"
+    },
+    "registered": {
+      "annotation": "SpoolmanDateTime",
+      "field": "Field(description='When the vendor was registered in the database. UTC Timezone.')"
+    },
+    "name": {
+      "annotation": "str",
+      "field": "Field(max_length=64, description='Vendor name.', examples=['Polymaker'])"
+    },
+    "comment": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=1024, description='Free text comment about this vendor.', examples=[''])"
+    },
+    "empty_spool_weight": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='The empty spool weight, in grams.', examples=[140])"
+    },
+    "external_id": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=256, description='Set if this vendor comes from an external database. This contains the ID in the external database.', examples=['eSun'])"
+    },
+    "extra": {
+      "annotation": "dict[str, str]",
+      "field": "Field(description=_extra_fields_description('vendor'))"
+    }
+  },
+  "Tag": {
+    "uid": {
+      "annotation": "str",
+      "field": "Field(description=\"The tag's hardware UID, normalized to uppercase hexadecimal with separators stripped. Unique across everything tagged: one tag identifies exactly one spool or filament.\", examples=['04A2B3C4D5E6F7'])"
+    },
+    "format": {
+      "annotation": "str | None",
+      "field": "Field(None, description='What kind of tag this is, e.g. openprinttag, ntag, bambu, tigertag. Informational, free-form, and not validated against a fixed list.', examples=['ntag'])"
+    },
+    "added": {
+      "annotation": "SpoolmanDateTime",
+      "field": "Field(description='When the tag was linked. UTC Timezone.')"
+    }
+  },
+  "Filament": {
+    "id": {
+      "annotation": "int",
+      "field": "Field(description='Unique internal ID of this filament type.')"
+    },
+    "registered": {
+      "annotation": "SpoolmanDateTime",
+      "field": "Field(description='When the filament was registered in the database. UTC Timezone.')"
+    },
+    "name": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='Filament name, to distinguish this filament type among others from the same vendor.Should contain its color for example.', examples=['PolyTerra\u2122 Charcoal Black'])"
+    },
+    "vendor": {
+      "annotation": "Vendor | None",
+      "field": "Field(None, description='The vendor of this filament type.')"
+    },
+    "material": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='The material of this filament, e.g. PLA.', examples=['PLA'])"
+    },
+    "price": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='The price of this filament in the system configured currency.', examples=[20.0])"
+    },
+    "density": {
+      "annotation": "float",
+      "field": "Field(gt=0, description='The density of this filament in g/cm3.', examples=[1.24])"
+    },
+    "diameter": {
+      "annotation": "float",
+      "field": "Field(gt=0, description='The diameter of this filament in mm.', examples=[1.75])"
+    },
+    "weight": {
+      "annotation": "float | None",
+      "field": "Field(None, gt=0, description='The weight of the filament in a full spool, in grams.', examples=[1000])"
+    },
+    "spool_weight": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='The empty spool weight, in grams.', examples=[140])"
+    },
+    "article_number": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='Vendor article number, e.g. EAN, QR code, etc.', examples=['PM70820'])"
+    },
+    "comment": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=1024, description='Free text comment about this filament type.', examples=[''])"
+    },
+    "settings_extruder_temp": {
+      "annotation": "int | None",
+      "field": "Field(None, ge=0, description='Overridden extruder temperature, in \u00b0C.', examples=[210])"
+    },
+    "settings_bed_temp": {
+      "annotation": "int | None",
+      "field": "Field(None, ge=0, description='Overridden bed temperature, in \u00b0C.', examples=[60])"
+    },
+    "color_hex": {
+      "annotation": "str | None",
+      "field": "Field(None, min_length=6, max_length=8, description=\"Hexadecimal color code of the filament, e.g. FF0000 for red. Supports alpha channel at the end. If it's a multi-color filament, the multi_color_hexes field is used instead.\", examples=['FF0000'])"
+    },
+    "multi_color_hexes": {
+      "annotation": "str | None",
+      "field": "Field(None, min_length=6, description='Hexadecimal color code of the filament, e.g. FF0000 for red. Supports alpha channel at the end. Specifying multiple colors separated by commas. Also set the multi_color_direction field if you specify multiple colors.', examples=['FF0000,00FF00,0000FF'])"
+    },
+    "multi_color_direction": {
+      "annotation": "MultiColorDirection | None",
+      "field": "Field(None, description='Type of multi-color filament. Only set if the multi_color_hexes field is set.', examples=['coaxial', 'longitudinal'])"
+    },
+    "external_id": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=256, description='Set if this filament comes from an external database. This contains the ID in the external database.', examples=['polymaker_pla_polysonicblack_1000_175'])"
+    },
+    "extra": {
+      "annotation": "dict[str, str]",
+      "field": "Field(description=_extra_fields_description('filament'))"
+    },
+    "tags": {
+      "annotation": "list[Tag]",
+      "field": "Field(default_factory=list, description='NFC/RFID tags that identify this filament type itself, rather than one spool of it. A tag identifies exactly one spool or filament, so a tag listed here is on no spool. Empty if none are linked.')"
+    }
+  },
+  "Spool": {
+    "id": {
+      "annotation": "int",
+      "field": "Field(description='Unique internal ID of this spool of filament.')"
+    },
+    "registered": {
+      "annotation": "SpoolmanDateTime",
+      "field": "Field(description='When the spool was registered in the database. UTC Timezone.')"
+    },
+    "first_used": {
+      "annotation": "SpoolmanDateTime | None",
+      "field": "Field(None, description='First logged occurence of spool usage. UTC Timezone.')"
+    },
+    "last_used": {
+      "annotation": "SpoolmanDateTime | None",
+      "field": "Field(None, description='Last logged occurence of spool usage. UTC Timezone.')"
+    },
+    "filament": {
+      "annotation": "Filament",
+      "field": "Field(description='The filament type of this spool.')"
+    },
+    "price": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='The price of this spool in the system configured currency.', examples=[20.0])"
+    },
+    "remaining_weight": {
+      "annotation": "float | None",
+      "field": "Field(default=None, ge=0, description='Estimated remaining weight of filament on the spool in grams. Only set if the filament type has a weight set.', examples=[500.6])"
+    },
+    "initial_weight": {
+      "annotation": "float | None",
+      "field": "Field(default=None, ge=0, description='The initial weight, in grams, of the filament on the spool (net weight).', examples=[1246])"
+    },
+    "spool_weight": {
+      "annotation": "float | None",
+      "field": "Field(default=None, ge=0, description='Weight of an empty spool (tare weight).', examples=[246])"
+    },
+    "used_weight": {
+      "annotation": "float",
+      "field": "Field(ge=0, description='Consumed weight of filament from the spool in grams.', examples=[500.3])"
+    },
+    "remaining_length": {
+      "annotation": "float | None",
+      "field": "Field(default=None, ge=0, description='Estimated remaining length of filament on the spool in millimeters. Only set if the filament type has a weight set.', examples=[5612.4])"
+    },
+    "used_length": {
+      "annotation": "float",
+      "field": "Field(ge=0, description='Consumed length of filament from the spool in millimeters.', examples=[50.7])"
+    },
+    "location": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='Where this spool can be found.', examples=['Shelf A'])"
+    },
+    "lot_nr": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='Vendor manufacturing lot/batch number of the spool.', examples=['52342'])"
+    },
+    "comment": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=1024, description='Free text comment about this specific spool.', examples=[''])"
+    },
+    "archived": {
+      "annotation": "bool",
+      "field": "Field(description='Whether this spool is archived and should not be used anymore.')"
+    },
+    "extra": {
+      "annotation": "dict[str, str]",
+      "field": "Field(description=_extra_fields_description('spool'))"
+    },
+    "tags": {
+      "annotation": "list[Tag]",
+      "field": "Field(default_factory=list, description='NFC/RFID tags linked to this spool. A spool can carry more than one tag, e.g. when a vendor tag has been copied onto a blank sticker. Empty if none are linked.')"
+    }
+  },
+  "SpoolParameters": {
+    "first_used": {
+      "annotation": "datetime | None",
+      "field": "Field(None, description='First logged occurence of spool usage.')"
+    },
+    "last_used": {
+      "annotation": "datetime | None",
+      "field": "Field(None, description='Last logged occurence of spool usage.')"
+    },
+    "filament_id": {
+      "annotation": "int",
+      "field": "Field(description='The ID of the filament type of this spool.')"
+    },
+    "price": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='The price of this filament in the system configured currency.', examples=[20.0])"
+    },
+    "initial_weight": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='The initial weight of the filament on the spool, in grams. (net weight)', examples=[200])"
+    },
+    "spool_weight": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='The weight of an empty spool, in grams. (tare weight)', examples=[200])"
+    },
+    "remaining_weight": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='Remaining weight of filament on the spool. Can only be used if the filament type has a weight set.', examples=[800])"
+    },
+    "used_weight": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='Used weight of filament on the spool.', examples=[200])"
+    },
+    "location": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='Where this spool can be found.', examples=['Shelf A'])"
+    },
+    "lot_nr": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='Vendor manufacturing lot/batch number of the spool.', examples=['52342'])"
+    },
+    "comment": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=1024, description='Free text comment about this specific spool.', examples=[''])"
+    },
+    "archived": {
+      "annotation": "bool",
+      "field": "Field(default=False, description='Whether this spool is archived and should not be used anymore.')"
+    },
+    "extra": {
+      "annotation": "dict[str, str | None] | None",
+      "field": "Field(None, description=extra_fields_request_description('spool'))"
+    }
+  },
+  "SpoolUpdateParameters": {
+    "filament_id": {
+      "annotation": "int | None",
+      "field": "Field(None, description='The ID of the filament type of this spool.')"
+    }
+  },
+  "SpoolUseParameters": {
+    "use_length": {
+      "annotation": "float | None",
+      "field": "Field(None, description='Length of filament to reduce by, in mm.', examples=[2.2])"
+    },
+    "use_weight": {
+      "annotation": "float | None",
+      "field": "Field(None, description='Filament weight to reduce by, in g.', examples=[5.3])"
+    }
+  },
+  "SpoolMeasureParameters": {
+    "weight": {
+      "annotation": "float",
+      "field": "Field(description='Current gross weight of the spool, in g.', examples=[200])"
+    }
+  },
+  "RenameFieldValueParameters": {
+    "value": {
+      "annotation": "str",
+      "field": "Field(min_length=1, description='The value to replace.', examples=['Shelf A'])"
+    },
+    "new_value": {
+      "annotation": "str",
+      "field": "Field(min_length=1, description='The value to replace it with.', examples=['Shelf B'])"
+    }
+  },
+  "FilamentParameters": {
+    "name": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='Filament name, to distinguish this filament type among others from the same vendor.Should contain its color for example.', examples=['PolyTerra\u2122 Charcoal Black'])"
+    },
+    "vendor_id": {
+      "annotation": "int | None",
+      "field": "Field(None, description='The ID of the vendor of this filament type.')"
+    },
+    "material": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='The material of this filament, e.g. PLA.', examples=['PLA'])"
+    },
+    "price": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='The price of this filament in the system configured currency.', examples=[20.0])"
+    },
+    "density": {
+      "annotation": "float",
+      "field": "Field(gt=0, description='The density of this filament in g/cm3.', examples=[1.24])"
+    },
+    "diameter": {
+      "annotation": "float",
+      "field": "Field(gt=0, description='The diameter of this filament in mm.', examples=[1.75])"
+    },
+    "weight": {
+      "annotation": "float | None",
+      "field": "Field(None, gt=0, description='The weight of the filament in a full spool, in grams. (net weight)', examples=[1000])"
+    },
+    "spool_weight": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='The empty spool weight, in grams.', examples=[140])"
+    },
+    "article_number": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='Vendor article number, e.g. EAN, QR code, etc.', examples=['PM70820'])"
+    },
+    "comment": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=1024, description='Free text comment about this filament type.', examples=[''])"
+    },
+    "settings_extruder_temp": {
+      "annotation": "int | None",
+      "field": "Field(None, ge=0, description='Overridden extruder temperature, in \u00b0C.', examples=[210])"
+    },
+    "settings_bed_temp": {
+      "annotation": "int | None",
+      "field": "Field(None, ge=0, description='Overridden bed temperature, in \u00b0C.', examples=[60])"
+    },
+    "color_hex": {
+      "annotation": "str | None",
+      "field": "Field(None, description=\"Hexadecimal color code of the filament, e.g. FF0000 for red. Supports alpha channel at the end. If it's a multi-color filament, the multi_color_hexes field is used instead.\", examples=['FF0000'])"
+    },
+    "multi_color_hexes": {
+      "annotation": "str | None",
+      "field": "Field(None, description='Hexadecimal color code of the filament, e.g. FF0000 for red. Supports alpha channel at the end. Specifying multiple colors separated by commas. Also set the multi_color_direction field if you specify multiple colors.', examples=['FF0000,00FF00,0000FF'])"
+    },
+    "multi_color_direction": {
+      "annotation": "MultiColorDirection | None",
+      "field": "Field(None, description='Type of multi-color filament. Only set if the color_hex field contains multiple colors. ', examples=['coaxial', 'longitudinal'])"
+    },
+    "external_id": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=256, description='Set if this filament comes from an external database. This contains the ID in the external database.', examples=['polymaker_pla_polysonicblack_1000_175'])"
+    },
+    "extra": {
+      "annotation": "dict[str, str | None] | None",
+      "field": "Field(None, description=extra_fields_request_description('filament'))"
+    }
+  },
+  "FilamentUpdateParameters": {
+    "density": {
+      "annotation": "float | None",
+      "field": "Field(None, gt=0, description='The density of this filament in g/cm3.', examples=[1.24])"
+    },
+    "diameter": {
+      "annotation": "float | None",
+      "field": "Field(None, gt=0, description='The diameter of this filament in mm.', examples=[1.75])"
+    }
+  },
+  "VendorParameters": {
+    "name": {
+      "annotation": "str",
+      "field": "Field(max_length=64, description='Vendor name.', examples=['Polymaker'])"
+    },
+    "comment": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=1024, description='Free text comment about this vendor.', examples=[''])"
+    },
+    "empty_spool_weight": {
+      "annotation": "float | None",
+      "field": "Field(None, ge=0, description='The weight of an empty spool, in grams.', examples=[200])"
+    },
+    "external_id": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=256, description='Set if this vendor comes from an external database. This contains the ID in the external database.', examples=['eSun'])"
+    },
+    "extra": {
+      "annotation": "dict[str, str | None] | None",
+      "field": "Field(None, description=extra_fields_request_description('vendor'))"
+    }
+  },
+  "VendorUpdateParameters": {
+    "name": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='Vendor name.', examples=['Polymaker'])"
+    }
+  },
+  "TagLinkParameters": {
+    "uid": {
+      "annotation": "str",
+      "field": "Field(min_length=1, max_length=UID_MAX_LENGTH * 2, description=\"The tag's hardware UID, in whatever shape the reader reports it. Separators (:, -, _, spaces) are stripped and the result is uppercased before storing, so every spelling of one physical tag resolves to the same tag.\", examples=['04:a2:b3:c4:d5:e6:f7', '04A2B3C4D5E6F7'])"
+    },
+    "format": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=FORMAT_MAX_LENGTH, description=f\"What kind of tag this is. Informational; not validated against a fixed list, because new tag types appear faster than releases do. Commonly one of: {', '.join(KNOWN_FORMATS)}.\", examples=['ntag'])"
+    }
+  },
+  "TagScanParameters": {
+    "uid": {
+      "annotation": "str",
+      "field": "Field(min_length=1, max_length=UID_MAX_LENGTH * 2, description=\"The scanned tag's UID, case insensitive. Separators can be included if desired but are not necessary.\", examples=['04-A2-B3-C4-D5-E6-F7', '04a2b3c4d5e6f7'])"
+    },
+    "reader_id": {
+      "annotation": "str | None",
+      "field": "Field(None, pattern=READER_ID_PATTERN, description=\"A stable, operator-chosen id for this reader, e.g. the device hostname. Browsers subscribe by it, so it is what binds a screen to a reader. If omitted, one is derived from the client's network address.\", examples=['printer-voron'])"
+    },
+    "name": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=64, description='Human-readable name for the reader, shown when choosing one.', examples=['Voron spool holder'])"
+    },
+    "format": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=FORMAT_MAX_LENGTH, description=f\"What kind of tag this is, if the agent can tell. Informational; not validated against a fixed list. Commonly one of: {', '.join(KNOWN_FORMATS)}.\", examples=['ntag'])"
+    },
+    "payload_b64": {
+      "annotation": "str | None",
+      "field": "Field(None, max_length=PAYLOAD_MAX_LENGTH, description=\"The tag's raw contents, base64-encoded, if the agent read them. Accepted and carried into the broadcast untouched. If `format` names a format Spoolman knows how to read, it is also decoded server-side and returned in `decoded`.\")"
+    },
+    "create": {
+      "annotation": "bool",
+      "field": "Field(default=False, description='If the tag is not linked to anything and its contents decode successfully, create a spool from the decoded contents and link this tag to it. Off by default -- a plain scan never creates anything. Never overwrites or relinks an already-matched tag.', examples=[False])"
+    }
+  }
+}
