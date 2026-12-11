@@ -13,6 +13,7 @@ import '../../data/qidi/qidi_lists_store.dart';
 import '../../l10n/app_translations.dart';
 import '../snapmaker/snapmaker_section.dart';
 import '../widgets/l_text.dart';
+import '../widgets/vo_design.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -30,7 +31,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final info = await PackageInfo.fromPlatform();
       return info.version;
     } catch (_) {
-      return '0.1.0';
+      return '—';
     }
   }
 
@@ -39,12 +40,12 @@ class _SettingsPageState extends State<SettingsPage> {
     final app = context.watch<AppState>();
     final lists = context.watch<QidiListsStore>();
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return VoList(
       children: [
         LText('Настройки', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         DropdownButtonFormField<AppLanguage>(
+          isExpanded: true,
           key: ValueKey('settings-language-${app.language.name}'),
           initialValue: app.language,
           decoration: const InputDecoration(
@@ -61,7 +62,9 @@ class _SettingsPageState extends State<SettingsPage> {
             }
           },
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 28),
+        LText('QIDI legacy', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 12),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -141,18 +144,26 @@ class _SettingsPageState extends State<SettingsPage> {
           '${openSpoolManufacturers.length} производителей.',
         ),
         const SizedBox(height: 4),
-        const LText(
-          'Редактирование списков вручную пока не реализовано. '
-          'QIDI CFG импортируется выше.',
-        ),
+
         const SizedBox(height: 24),
         const Divider(),
         const SizedBox(height: 8),
         FutureBuilder<String>(
           future: _versionFuture,
           builder: (context, snapshot) {
-            final version = snapshot.data ?? '0.1.0';
-            return LText('NFC/Spool · $version');
+            final version = snapshot.data ?? '—';
+            return Row(
+              children: [
+                const VoMark(size: 36),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: LText(
+                    'VO Spool · $version',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            );
           },
         ),
         const SizedBox(height: 4),
@@ -163,14 +174,20 @@ class _SettingsPageState extends State<SettingsPage> {
             alignment: Alignment.centerLeft,
           ),
           icon: const Icon(Icons.open_in_new, size: 16),
-          label: const LText('https://github.com/kompumaster/NFC-Spool'),
+          label: const LText('Исходный код на GitHub'),
+        ),
+        TextButton.icon(
+          onPressed: () =>
+              showLicensePage(context: context, applicationName: 'VO Spool'),
+          icon: const Icon(Icons.description_outlined, size: 18),
+          label: const LText('Лицензии'),
         ),
       ],
     );
   }
 
   Future<void> _openRepository() async {
-    final uri = Uri.parse('https://github.com/kompumaster/NFC-Spool');
+    final uri = Uri.parse('https://github.com/krolbot/Valve-Oil-Spool');
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!opened && mounted) {
@@ -216,6 +233,27 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _clearCfg() async {
     final store = context.read<QidiListsStore>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const LText('Сбросить CFG?'),
+        content: const LText(
+          'Будут восстановлены встроенные списки QIDI. Сохранённые метки останутся.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const LText('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const LText('Сбросить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _cfgBusy = true);
     try {
       await store.clearCfg();

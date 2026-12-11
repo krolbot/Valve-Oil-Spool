@@ -1,4 +1,4 @@
-NFC/Spool reads and writes filament tags using the phone's built-in NFC. No external reader, Bluetooth adapter or Chameleon device is required.
+VO Spool reads and writes filament tags using the phone's built-in NFC. No external reader, Bluetooth adapter or Chameleon device is required.
 
 Supported tags:
 - QIDI: MIFARE Classic 1K

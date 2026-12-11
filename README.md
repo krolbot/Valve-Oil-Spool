@@ -1,6 +1,6 @@
-# NFC/Spool
+# VO Spool
 
-## NFC/Spool VO — этот форк
+## VO Spool — этот форк
 
 Форк [kompumaster/NFC-Spool](https://github.com/kompumaster/NFC-Spool) для
 записи меток Valve Oil: **202 материала, 9 производителей**, фильтр по
@@ -8,9 +8,9 @@
 Creality, Elegoo, Generic, HATCHBOX, Overture, Polymaker и QIDI — это весь
 каталог закреплённой версии Valve Oil, а не список всех брендов на рынке.
 
-[Скачать APK этого форка](https://github.com/krolbot/NFC-Spool/releases/latest).
-Приложение устанавливается отдельно от оригинала как **NFC/Spool VO**
-(`io.github.krolbot.nfcspool`) и подписано собственным постоянным ключом.
+[Скачать APK этого форка](https://github.com/krolbot/Valve-Oil-Spool/releases/latest).
+Приложение устанавливается отдельно от оригинала как **VO Spool**
+(`io.github.krolbot.vospool`) и подписано собственным постоянным ключом.
 Для расширенного каталога нужен принтер с Valve Oil; принятие этих записей
 заводской прошивкой не гарантируется. Старый режим QIDI сохранён отдельно.
 Поддержка MIFARE Classic зависит от NFC-модуля телефона.
@@ -18,7 +18,7 @@ Creality, Elegoo, Generic, HATCHBOX, Overture, Polymaker и QIDI — это ве
 **[English version](README_en.md)**
 
 <p align="center">
-  <img src="logo/gen02.png" alt="NFC/Spool" width="220">
+  <img src="logo/gen02.png" alt="VO Spool" width="220">
 </p>
 
 Android-приложение для чтения и записи RFID-меток филамента **самим телефоном** через встроенный NFC. Внешний RFID-ридер не нужен.

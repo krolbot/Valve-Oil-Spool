@@ -25,42 +25,45 @@ class TagPage extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: SegmentedButton<_TagSelection>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: _TagSelection.qidi, label: LText('QIDI')),
-              ButtonSegment(
-                value: _TagSelection.openspool,
-                label: LText('OpenSpool'),
-              ),
-              ButtonSegment(
-                value: _TagSelection.snapmakerU1,
-                label: LText('Snapmaker U1'),
-              ),
-            ],
-            selected: {selection},
-            onSelectionChanged: (value) {
-              final state = context.read<AppState>();
-              switch (value.first) {
-                case _TagSelection.qidi:
-                  state.mode = TagMode.qidi;
-                  break;
-                case _TagSelection.openspool:
-                  state.mode = TagMode.openspool;
-                  state.openspoolProfile = OpenSpoolProfile.standard;
-                  if (state.openspoolTier == OpenSpoolTier.all) {
-                    state.openspoolTier = OpenSpoolTier.standard;
-                  }
-                  break;
-                case _TagSelection.snapmakerU1:
-                  state.mode = TagMode.openspool;
-                  state.openspoolProfile = OpenSpoolProfile.u1;
-                  if (state.openspoolTier == OpenSpoolTier.basic) {
-                    state.openspoolTier = OpenSpoolTier.standard;
-                  }
-                  break;
-              }
-            },
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SegmentedButton<_TagSelection>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: _TagSelection.qidi, label: LText('QIDI')),
+                ButtonSegment(
+                  value: _TagSelection.openspool,
+                  label: LText('OpenSpool'),
+                ),
+                ButtonSegment(
+                  value: _TagSelection.snapmakerU1,
+                  label: LText('Snapmaker U1'),
+                ),
+              ],
+              selected: {selection},
+              onSelectionChanged: (value) {
+                final state = context.read<AppState>();
+                switch (value.first) {
+                  case _TagSelection.qidi:
+                    state.mode = TagMode.qidi;
+                    break;
+                  case _TagSelection.openspool:
+                    state.mode = TagMode.openspool;
+                    state.openspoolProfile = OpenSpoolProfile.standard;
+                    if (state.openspoolTier == OpenSpoolTier.all) {
+                      state.openspoolTier = OpenSpoolTier.standard;
+                    }
+                    break;
+                  case _TagSelection.snapmakerU1:
+                    state.mode = TagMode.openspool;
+                    state.openspoolProfile = OpenSpoolProfile.u1;
+                    if (state.openspoolTier == OpenSpoolTier.basic) {
+                      state.openspoolTier = OpenSpoolTier.standard;
+                    }
+                    break;
+                }
+              },
+            ),
           ),
         ),
         Expanded(

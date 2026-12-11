@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Valve Oil oil-can family mark. No wordmark, safe inside Android's icon mask. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="39" android:translateY="18" android:scaleX="0.15" android:scaleY="0.15">
+        <path android:fillColor="#F0F0F0" android:pathData="M0,150 H200 V340 C200,383 0,383 0,340 Z" />
+        <path android:strokeColor="#F2B05A" android:strokeWidth="7" android:pathData="M0,190 Q100,220 200,190 M0,300 Q100,330 200,300" />
+        <path android:fillColor="#F2B05A" android:pathData="M0,150 a100,32 0,1 0,200 0 a100,32 0,1 0,-200 0" />
+        <path android:fillColor="#E39A3E" android:pathData="M66,150 a34,11 0,1 0,68 0 a34,11 0,1 0,-68 0" />
+        <path android:fillColor="#F0F0F0" android:pathData="M86,70 H114 V152 H86 Z" />
+        <path android:fillColor="#A93C4B" android:pathData="M38,34 H162 V72 C162,97 38,97 38,72 Z" />
+        <path android:fillColor="#C84A5A" android:pathData="M38,34 a62,19 0,1 0,124 0 a62,19 0,1 0,-124 0" />
+        <path android:fillColor="#F2B05A" android:pathData="M100,392 C114,412 130,428 130,444 C130,482 70,482 70,444 C70,428 86,412 100,392 Z" />
+    </group>
+</vector>

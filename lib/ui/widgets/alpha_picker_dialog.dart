@@ -20,6 +20,7 @@ class _AlphaPickerDialogState extends State<AlphaPickerDialog> {
     final alphaHex = alpha.toRadixString(16).padLeft(2, '0').toUpperCase();
 
     return AlertDialog(
+      scrollable: true,
       title: const LText('Alpha / прозрачность'),
       content: SizedBox(
         width: 360,
@@ -48,6 +49,7 @@ class _AlphaPickerDialogState extends State<AlphaPickerDialog> {
             ),
             const SizedBox(height: 12),
             Slider(
+              semanticFormatterCallback: (value) => '${value.round()}%',
               value: _transparency.toDouble(),
               min: 0,
               max: 100,
@@ -57,8 +59,8 @@ class _AlphaPickerDialogState extends State<AlphaPickerDialog> {
                 setState(() => _transparency = value.round());
               },
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 12,
               children: [
                 const LText('Прозрачность:'),
                 LText('$_transparency%'),

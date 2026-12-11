@@ -120,16 +120,18 @@ jobs:
           assert {value.replace(':', '').lower() for value in fingerprints} == {expected}, 'Unexpected APK signing certificate'
           subprocess.run([tools + '/zipalign', '-c', '-P', '16', '4', str(source)], check=True)
           metadata = subprocess.check_output([tools + '/aapt', 'dump', 'badging', str(source)], text=True)
-          assert "name='io.github.krolbot.nfcspool'" in metadata
-          assert "versionName='0.2.0'" in metadata and "versionCode='4'" in metadata
+          assert "name='io.github.krolbot.vospool'" in metadata
+          assert "launchable-activity: name='io.github.krolbot.vospool.MainActivity'" in metadata
+          assert "application-label:'VO Spool'" in metadata
+          assert "versionName='0.2.1'" in metadata and "versionCode='5'" in metadata
           for abi in ('arm64-v8a', 'armeabi-v7a', 'x86_64'):
               assert abi in metadata
           Path('dist').mkdir()
-          target = Path('dist/NFC-Spool-VO-0.2.0.apk')
+          target = Path('dist/VO-Spool-0.2.1.apk')
           shutil.copyfile(source, target)
           digest = hashlib.sha256(target.read_bytes()).hexdigest()
           Path('dist/SHA256SUMS').write_text(f'{digest}  {target.name}\n')
-          report = {'sourceCommit': os.environ['APK_SOURCE_SHA'], 'verificationCommit': os.environ['GITHUB_SHA'], 'package': 'io.github.krolbot.nfcspool', 'version': '0.2.0', 'versionCode': 4, 'sha256': digest, 'size': target.stat().st_size, 'certificateSha256': expected, 'abis': ['arm64-v8a', 'armeabi-v7a', 'x86_64']}
+          report = {'sourceCommit': os.environ['APK_SOURCE_SHA'], 'verificationCommit': os.environ['GITHUB_SHA'], 'package': 'io.github.krolbot.vospool', 'version': '0.2.1', 'versionCode': 5, 'sha256': digest, 'size': target.stat().st_size, 'certificateSha256': expected, 'abis': ['arm64-v8a', 'armeabi-v7a', 'x86_64']}
           Path('dist/build-info.json').write_text(json.dumps(report, indent=2) + '\n')
           print(json.dumps(report, indent=2))
           print(signature)
@@ -147,7 +149,7 @@ jobs:
         run: rm -f android/key.properties android/app/release.p12
       - uses: actions/upload-artifact@v4
         with:
-          name: NFC-Spool-VO-${{ github.sha }}
+          name: VO-Spool-${{ github.sha }}
           path: dist/
           if-no-files-found: error
           retention-days: 30

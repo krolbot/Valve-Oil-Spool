@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../widgets/l_text.dart';
+import '../widgets/vo_design.dart';
 
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../core/nfc/flutter_nfc_transport.dart';
 import '../../core/nfc/nfc_service.dart';
+import '../../core/nfc/nfc_tag_transport.dart';
 import '../../data/openspool/openspool_data.dart';
 import '../../data/openspool/openspool_ntag.dart';
 import '../../data/records/record_repository.dart';
@@ -21,7 +23,8 @@ import '../widgets/alpha_picker_dialog.dart';
 import '../widgets/color_picker_dialog.dart';
 
 class OpenSpoolPage extends StatefulWidget {
-  const OpenSpoolPage({super.key});
+  const OpenSpoolPage({this.transport, super.key});
+  final NfcTagTransport? transport;
 
   @override
   State<OpenSpoolPage> createState() => _OpenSpoolPageState();
@@ -105,14 +108,8 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
         TabBar(
           controller: _tabController,
           tabs: [
-            Tab(
-              icon: const Icon(Icons.download),
-              text: AppTranslations.translate(language, 'Читать'),
-            ),
-            Tab(
-              icon: const Icon(Icons.upload),
-              text: AppTranslations.translate(language, 'Записать'),
-            ),
+            Tab(text: AppTranslations.translate(language, 'Читать')),
+            Tab(text: AppTranslations.translate(language, 'Записать')),
           ],
         ),
         Expanded(
@@ -151,16 +148,17 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
     String snapmakerHint,
     String? readError,
   ) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return VoList(
       children: [
+        if (nfcBusy) ...[
+          const VoNotice('Выполняется NFC-операция', busy: true),
+          const SizedBox(height: 16),
+        ],
         _SectionTitle(
           title: profile == OpenSpoolProfile.u1
               ? 'Чтение Snapmaker U1'
               : 'Чтение OpenSpool',
-          subtitle:
-              'NTAG215/216, CC E1 10 3E 00 / E1 10 6D 00, '
-              'MIME application/json.',
+          subtitle: 'NTAG215 или NTAG216. NTAG213 не поддерживается.',
         ),
         if (!available) ...[
           const SizedBox(height: 12),
@@ -227,16 +225,17 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
     final showAdditionalColors = isU1 && tier == OpenSpoolTier.all;
     final data = _buildData();
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return VoList(
       children: [
+        if (nfcBusy) ...[
+          const VoNotice('Выполняется NFC-операция', busy: true),
+          const SizedBox(height: 16),
+        ],
         _SectionTitle(
           title: profile == OpenSpoolProfile.u1
               ? 'Запись Snapmaker U1'
               : 'Запись OpenSpool',
-          subtitle:
-              'JSON/NDEF будет записан в пользовательские страницы '
-              'NTAG215/216.',
+          subtitle: 'NTAG215 или NTAG216. NTAG213 не поддерживается.',
         ),
         if (!available) ...[
           const SizedBox(height: 12),
@@ -257,6 +256,7 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
           ),
         const SizedBox(height: 12),
         DropdownButtonFormField<OpenSpoolTier>(
+          isExpanded: true,
           key: ValueKey('os-tier-${profile.name}-${tier.name}'),
           initialValue: tier,
           decoration: const InputDecoration(
@@ -283,6 +283,7 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           key: ValueKey('os-brand-$_brand'),
+          isExpanded: true,
           initialValue: _brand,
           decoration: const InputDecoration(
             label: LText('Бренд'),
@@ -305,6 +306,7 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           key: ValueKey('os-material-$_material'),
+          isExpanded: true,
           initialValue: _material,
           decoration: const InputDecoration(
             label: LText('Материал'),
@@ -328,6 +330,7 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             key: ValueKey('os-subtype-$_subtype'),
+            isExpanded: true,
             initialValue: _subtype,
             decoration: const InputDecoration(
               label: LText('Подтип (subtype)'),
@@ -356,77 +359,64 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
         const SizedBox(height: 12),
         _ColorField(controller: _colorCtrl, onTap: _pickColor),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _Field(
-                controller: _minCtrl,
-                label: 'Сопло min, °C',
-                keyboardType: TextInputType.number,
-                onChanged: _rebuild,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _Field(
-                controller: _maxCtrl,
-                label: 'Сопло max, °C',
-                keyboardType: TextInputType.number,
-                onChanged: _rebuild,
-              ),
-            ),
-          ],
+        const SizedBox(height: 12),
+        LText(
+          'Температура сопла',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const SizedBox(height: 12),
+        VoFieldPair(
+          first: _Field(
+            controller: _minCtrl,
+            label: 'Сопло min, °C',
+            keyboardType: TextInputType.number,
+            onChanged: _rebuild,
+          ),
+          second: _Field(
+            controller: _maxCtrl,
+            label: 'Сопло max, °C',
+            keyboardType: TextInputType.number,
+            onChanged: _rebuild,
+          ),
         ),
         if (isU1) ...[
           const SizedBox(height: 12),
           _AlphaField(controller: _alphaCtrl, onTap: _pickAlpha),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _Field(
-                  controller: _bedMinCtrl,
-                  label: 'Стол min, °C',
-                  keyboardType: TextInputType.number,
-                  onChanged: _rebuild,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Field(
-                  controller: _bedMaxCtrl,
-                  label: 'Стол max, °C',
-                  keyboardType: TextInputType.number,
-                  onChanged: _rebuild,
-                ),
-              ),
-            ],
+          VoFieldPair(
+            first: _Field(
+              controller: _bedMinCtrl,
+              label: 'Стол min, °C',
+              keyboardType: TextInputType.number,
+              onChanged: _rebuild,
+            ),
+            second: _Field(
+              controller: _bedMaxCtrl,
+              label: 'Стол max, °C',
+              keyboardType: TextInputType.number,
+              onChanged: _rebuild,
+            ),
           ),
         ],
         if (showPhysicals) ...[
+          const SizedBox(height: 24),
+          LText('Катушка', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _Field(
-                  controller: _weightCtrl,
-                  label: 'Вес, г',
-                  keyboardType: TextInputType.number,
-                  onChanged: _rebuild,
-                ),
+          VoFieldPair(
+            first: _Field(
+              controller: _weightCtrl,
+              label: 'Вес, г',
+              keyboardType: TextInputType.number,
+              onChanged: _rebuild,
+            ),
+            second: _Field(
+              controller: _diameterCtrl,
+              label: 'Диаметр, мм',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Field(
-                  controller: _diameterCtrl,
-                  label: 'Диаметр, мм',
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  onChanged: _rebuild,
-                ),
-              ),
-            ],
+              onChanged: _rebuild,
+            ),
           ),
         ],
         if (showAdditionalColors) ...[
@@ -575,7 +565,9 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
 
     try {
       final data = await nfc.runExclusive(
-        () => OpenSpoolTagService(FlutterNfcTagTransport()).read(),
+        () =>
+            OpenSpoolTagService(widget.transport ?? FlutterNfcTagTransport())
+                .read(),
       );
       if (!mounted) {
         return;
@@ -628,7 +620,7 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
     try {
       final result = await nfc.runExclusive(
         () =>
-            OpenSpoolTagService(FlutterNfcTagTransport())
+            OpenSpoolTagService(widget.transport ?? FlutterNfcTagTransport())
                 .write(data, profile: profile, tier: tier),
       );
       if (!mounted) {
@@ -854,26 +846,7 @@ class _PreviewCard extends StatelessWidget {
     final json = const JsonEncoder.withIndent('  ')
         .convert(data.toJson(profile: profile, tier: tier));
 
-    return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LText(
-              'JSON для записи',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 8),
-            SelectableText(
-              json,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    );
+    return VoTechnical(title: 'JSON для записи', text: json);
   }
 }
 
@@ -932,9 +905,14 @@ class _ReadResultCard extends StatelessWidget {
                 value: data.additionalColorHexes.join(', '),
               ),
             const Divider(height: 24),
-            SelectableText(
-              json,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ExpansionTile(
+              title: const LText('JSON'),
+              children: [
+                SelectableText(
+                  json,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -974,18 +952,7 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 110,
-            child: LText(label, style: Theme.of(context).textTheme.bodySmall),
-          ),
-          Expanded(child: LText(value)),
-        ],
-      ),
-    );
+    return VoDataRow(label: label, value: value);
   }
 }
 

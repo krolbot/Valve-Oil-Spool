@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/color_picker_dialog.dart';
 import '../widgets/l_text.dart';
+import '../widgets/vo_design.dart';
 import 'valve_oil_material_picker.dart';
 
 import 'package:provider/provider.dart';
@@ -9,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../app_state.dart';
 import '../../core/nfc/flutter_nfc_transport.dart';
 import '../../core/nfc/nfc_service.dart';
+import '../../core/nfc/nfc_tag_transport.dart';
 import '../../core/utils/byte_utils.dart';
 import '../../data/qidi/qidi_data.dart';
 import '../../data/qidi/qidi_lists_store.dart';
@@ -17,7 +19,8 @@ import '../../l10n/app_translations.dart';
 import '../../services/qidi_tag_service.dart';
 
 class QidiPage extends StatefulWidget {
-  const QidiPage({super.key});
+  const QidiPage({this.transport, super.key});
+  final NfcTagTransport? transport;
 
   @override
   State<QidiPage> createState() => _QidiPageState();
@@ -62,14 +65,8 @@ class _QidiPageState extends State<QidiPage> {
         children: [
           TabBar(
             tabs: [
-              Tab(
-                icon: const Icon(Icons.download),
-                text: AppTranslations.translate(language, 'Читать'),
-              ),
-              Tab(
-                icon: const Icon(Icons.upload),
-                text: AppTranslations.translate(language, 'Записать'),
-              ),
+              Tab(text: AppTranslations.translate(language, 'Читать')),
+              Tab(text: AppTranslations.translate(language, 'Записать')),
             ],
           ),
           Expanded(
@@ -105,9 +102,12 @@ class _QidiPageState extends State<QidiPage> {
     bool nfcBusy,
     String? readError,
   ) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return VoList(
       children: [
+        if (nfcBusy) ...[
+          const VoNotice('Выполняется NFC-операция', busy: true),
+          const SizedBox(height: 16),
+        ],
         const _SectionTitle(
           title: 'Чтение QIDI-метки',
           subtitle: 'Приложите MIFARE Classic 1K к телефону.',
@@ -183,32 +183,18 @@ class _QidiPageState extends State<QidiPage> {
       manufacturerId: selectedManufacturer.id,
     );
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return VoList(
       children: [
+        if (nfcBusy) ...[
+          const VoNotice('Выполняется NFC-операция', busy: true),
+          const SizedBox(height: 16),
+        ],
         const _SectionTitle(
           title: 'Запись QIDI-метки',
           subtitle: 'Для стандартных меток QIDI с индексами материалов.',
         ),
         const SizedBox(height: 16),
-        SegmentedButton<QidiTagFormat>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(
-              value: QidiTagFormat.valveOil,
-              icon: Icon(Icons.auto_awesome),
-              label: LText('Valve Oil'),
-            ),
-            ButtonSegment(
-              value: QidiTagFormat.legacy,
-              icon: Icon(Icons.history),
-              label: LText('QIDI legacy'),
-            ),
-          ],
-          selected: const {QidiTagFormat.legacy},
-          onSelectionChanged: (value) =>
-              context.read<AppState>().qidiWriteFormat = value.first,
-        ),
+        const _FormatSelector(selected: QidiTagFormat.legacy),
         if (!available) ...[
           const SizedBox(height: 12),
           const _HintCard(
@@ -230,6 +216,7 @@ class _QidiPageState extends State<QidiPage> {
         ],
         const SizedBox(height: 12),
         DropdownButtonFormField<QidiPrinterModel>(
+          isExpanded: true,
           key: ValueKey('model-${model.name}'),
           initialValue: model,
           decoration: const InputDecoration(
@@ -254,6 +241,7 @@ class _QidiPageState extends State<QidiPage> {
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
           key: ValueKey('material-${model.name}-${selectedMaterial.id}'),
+          isExpanded: true,
           initialValue: selectedMaterial.id,
           decoration: const InputDecoration(
             label: LText('Материал'),
@@ -278,6 +266,7 @@ class _QidiPageState extends State<QidiPage> {
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
           key: ValueKey('color-${selectedColor.id}'),
+          isExpanded: true,
           initialValue: selectedColor.id,
           decoration: const InputDecoration(
             label: LText('Цвет'),
@@ -291,7 +280,7 @@ class _QidiPageState extends State<QidiPage> {
                     children: [
                       _ColorDot(color: color),
                       const SizedBox(width: 10),
-                      LText('${color.name}  ·  ${color.id}'),
+                      Expanded(child: LText('${color.name}  ·  ${color.id}')),
                     ],
                   ),
                 ),
@@ -306,6 +295,7 @@ class _QidiPageState extends State<QidiPage> {
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
           key: ValueKey('manufacturer-${selectedManufacturer.id}'),
+          isExpanded: true,
           initialValue: selectedManufacturer.id,
           decoration: const InputDecoration(
             label: LText('Производитель'),
@@ -366,33 +356,18 @@ class _QidiPageState extends State<QidiPage> {
       filamentName: material.name,
       colors: [color],
     );
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    return VoList(
       children: [
+        if (nfcBusy) ...[
+          const VoNotice('Выполняется NFC-операция', busy: true),
+          const SizedBox(height: 16),
+        ],
         const _SectionTitle(
           title: 'Запись Valve Oil',
           subtitle: 'Для принтеров с Valve Oil.',
         ),
         const SizedBox(height: 16),
-        SegmentedButton<QidiTagFormat>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(
-              value: QidiTagFormat.valveOil,
-              icon: Icon(Icons.auto_awesome),
-              label: LText('Valve Oil'),
-            ),
-            ButtonSegment(
-              value: QidiTagFormat.legacy,
-              icon: Icon(Icons.history),
-              label: LText('QIDI legacy'),
-            ),
-          ],
-          selected: const {QidiTagFormat.valveOil},
-          onSelectionChanged: (value) =>
-              context.read<AppState>().qidiWriteFormat = value.first,
-        ),
+        const _FormatSelector(selected: QidiTagFormat.valveOil),
         if (!available) ...[
           const SizedBox(height: 12),
           const _HintCard(
@@ -417,9 +392,8 @@ class _QidiPageState extends State<QidiPage> {
               : () async {
                   final hex = await showDialog<String>(
                     context: context,
-                    builder: (_) => ColorPickerDialog(
-                      selectedHex: qidiRgbHex(color),
-                    ),
+                    builder: (_) =>
+                        ColorPickerDialog(selectedHex: qidiRgbHex(color)),
                   );
                   if (hex != null && mounted) {
                     context.read<AppState>().qidiValveOilColor = hex;
@@ -435,10 +409,15 @@ class _QidiPageState extends State<QidiPage> {
           ),
         ),
         const SizedBox(height: 16),
-        _ValveOilPreview(material: material, color: color),
+        VoTechnical(
+          title: 'Предпросмотр блока 4',
+          text: bytesToHexSpace(preview.toBlock()),
+        ),
         const SizedBox(height: 16),
         FilledButton.icon(
-          onPressed: _busy || !available || nfcBusy ? null : () => _write(preview),
+          onPressed: _busy || !available || nfcBusy
+              ? null
+              : () => _write(preview),
           icon: _busy
               ? const SizedBox.square(
                   dimension: 18,
@@ -457,7 +436,6 @@ class _QidiPageState extends State<QidiPage> {
           icon: const Icon(Icons.save_outlined),
           label: const LText('Сохранить в данные'),
         ),
-
       ],
     );
   }
@@ -477,7 +455,8 @@ class _QidiPageState extends State<QidiPage> {
 
     try {
       final data = await nfc.runExclusive(
-        () => QidiTagService(FlutterNfcTagTransport()).read(),
+        () =>
+            QidiTagService(widget.transport ?? FlutterNfcTagTransport()).read(),
       );
       if (!mounted) {
         return;
@@ -509,7 +488,9 @@ class _QidiPageState extends State<QidiPage> {
 
     try {
       await nfc.runExclusive(
-        () => QidiTagService(FlutterNfcTagTransport()).write(data),
+        () =>
+            QidiTagService(widget.transport ?? FlutterNfcTagTransport())
+                .write(data),
       );
       if (!mounted) {
         return;
@@ -643,11 +624,14 @@ class _ReadResultCard extends StatelessWidget {
                     'ID ${data.manufacturerId} (неизвестно)',
               ),
             const Divider(height: 24),
-            LText('Блок 4', style: Theme.of(context).textTheme.labelMedium),
-            const SizedBox(height: 4),
-            SelectableText(
-              bytesToHexSpace(data.rawBlock ?? data.toBlock()),
-              style: const TextStyle(fontFamily: 'monospace'),
+            ExpansionTile(
+              title: const LText('Блок 4'),
+              children: [
+                SelectableText(
+                  bytesToHexSpace(data.rawBlock ?? data.toBlock()),
+                  style: const TextStyle(fontFamily: 'monospace'),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             Align(
@@ -674,19 +658,7 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 8)],
-          SizedBox(
-            width: 120,
-            child: LText(label, style: Theme.of(context).textTheme.bodySmall),
-          ),
-          Expanded(child: LText(value)),
-        ],
-      ),
-    );
+    return VoDataRow(label: label, value: value, leading: leading);
   }
 }
 
@@ -697,71 +669,45 @@ class _PreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LText(
-              'Предпросмотр блока 4',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 8),
-            SelectableText(
-              bytesToHexSpace(data.toBlock()),
-              style: const TextStyle(fontFamily: 'monospace'),
-            ),
-          ],
-        ),
-      ),
+    return VoTechnical(
+      title: 'Предпросмотр блока 4',
+      text: bytesToHexSpace(data.toBlock()),
     );
   }
 }
 
-class _ValveOilPreview extends StatelessWidget {
-  const _ValveOilPreview({required this.material, required this.color});
-
-  final QidiValveOilMaterial material;
-  final int color;
-
+class _FormatSelector extends StatelessWidget {
+  const _FormatSelector({required this.selected});
+  final QidiTagFormat selected;
   @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            _RgbDot(color: color, size: 42),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  LText(material.name, style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 2),
-                  LText('${material.brand} · ${material.material}'),
-                  LText(
-                    '${material.nozzleMin}–${material.nozzleMax} °C',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: SegmentedButton<QidiTagFormat>(
+      showSelectedIcon: false,
+      segments: const [
+        ButtonSegment(
+          value: QidiTagFormat.valveOil,
+          icon: Icon(Icons.oil_barrel_outlined),
+          label: LText('Valve Oil'),
         ),
-      ),
-    );
-  }
+        ButtonSegment(
+          value: QidiTagFormat.legacy,
+          icon: Icon(Icons.history),
+          label: LText('QIDI legacy'),
+        ),
+      ],
+      selected: {selected},
+      onSelectionChanged: (value) =>
+          context.read<AppState>().qidiWriteFormat = value.first,
+    ),
+  );
 }
 
 class _RgbDot extends StatelessWidget {
-  const _RgbDot({required this.color, this.size = 18});
+  const _RgbDot({required this.color});
 
   final int color;
-  final double size;
+  static const double size = 18;
 
   @override
   Widget build(BuildContext context) {

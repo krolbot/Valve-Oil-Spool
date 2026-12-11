@@ -1,6 +1,6 @@
-# NFC/Spool
+# VO Spool
 
-## NFC/Spool VO — this fork
+## VO Spool — this fork
 
 Fork of [kompumaster/NFC-Spool](https://github.com/kompumaster/NFC-Spool)
 with **202 materials across 9 manufacturers**, manufacturer filtering,
@@ -8,9 +8,9 @@ search, and RGB color selection for Valve Oil tags. Includes Anycubic,
 Bambu, Creality, Elegoo, Generic, HATCHBOX, Overture, Polymaker, and QIDI:
 the complete pinned Valve Oil catalog, not every brand on the market.
 
-[Download this fork's APK](https://github.com/krolbot/NFC-Spool/releases/latest).
-Installs alongside the original as **NFC/Spool VO**
-(`io.github.krolbot.nfcspool`), signed with its own persistent release key.
+[Download this fork's APK](https://github.com/krolbot/Valve-Oil-Spool/releases/latest).
+Installs alongside the original as **VO Spool**
+(`io.github.krolbot.vospool`), signed with its own persistent release key.
 The extended catalog requires Valve Oil; stock printer firmware acceptance
 is not guaranteed. Legacy QIDI remains a separate mode. MIFARE Classic
 support depends on the phone's NFC hardware.
@@ -18,7 +18,7 @@ support depends on the phone's NFC hardware.
 **[Русская версия](README.md)**
 
 <p align="center">
-  <img src="logo/gen02.png" alt="NFC/Spool" width="220">
+  <img src="logo/gen02.png" alt="VO Spool" width="220">
 </p>
 
 Android app for reading and writing filament RFID tags with the phone's built-in NFC. No external RFID reader is required.

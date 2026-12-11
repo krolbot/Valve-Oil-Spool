@@ -44,6 +44,13 @@ void main() {
   });
 
   test('English UI labels are translated', () {
+    expect(AppTranslations.translate(AppLanguage.en, 'Подтип'), 'Subtype');
+    expect(AppTranslations.translate(AppLanguage.en, '1000 г'), '1000 g');
+    expect(AppTranslations.translate(AppLanguage.en, '1.75 мм'), '1.75 mm');
+    expect(
+      AppTranslations.translate(AppLanguage.en, '24 цвета · 2 производителя.'),
+      '24 colors · 2 manufacturers.',
+    );
     expect(AppTranslations.translate(AppLanguage.en, 'Настройки'), 'Settings');
     expect(
       AppTranslations.translate(AppLanguage.en, 'Прочитать метку'),

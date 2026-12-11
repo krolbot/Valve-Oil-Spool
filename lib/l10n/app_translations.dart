@@ -25,7 +25,9 @@ class AppTranslations {
         result = result.replaceAll(entry.key, entry.value);
       }
     }
-    return result;
+    return result
+        .replaceAll(RegExp(r'(?<=\d) г$'), ' g')
+        .replaceAll(RegExp(r'(?<=\d) мм$'), ' mm');
   }
 
   static const Map<String, String> _prefixes = {
@@ -68,11 +70,25 @@ class AppTranslations {
   };
 
   static const Map<String, String> _en = {
+    'Метки филамента': 'Filament tags',
+    'Открыть метку': 'Open tag',
+    'Выберите формат, нажмите «Прочитать метку» или «Записать метку» и приложите метку к NFC-антенне телефона.': 'Choose a format, tap “Read tag” or “Write tag”, then hold the tag against the phone’s NFC antenna.',
+    'Температура сопла': 'Nozzle temperature',
+    'Катушка': 'Spool',
+    'Сохранённая метка': 'Saved tag',
+    'Исходный код на GitHub': 'Source code on GitHub',
+    'Лицензии': 'Licenses',
+    'Сбросить CFG?': 'Reset CFG?',
+    'Будут восстановлены встроенные списки QIDI. Сохранённые метки останутся.':
+        'The built-in QIDI lists will be restored. Saved tags will be kept.',
+    'Не удалось удалить запись: ': 'Could not delete record: ',
     'Все производители': 'All manufacturers',
     'Для принтеров с Valve Oil.': 'For printers running Valve Oil.',
-    'Для стандартных меток QIDI с индексами материалов.': 'For standard QIDI tags with indexed materials.',
-    'Приложите MIFARE Classic 1K к телефону.': 'Hold a MIFARE Classic 1K tag against the phone.',
-    'NFC/Spool': 'NFC/Spool',
+    'Для стандартных меток QIDI с индексами материалов.':
+        'For standard QIDI tags with indexed materials.',
+    'Приложите MIFARE Classic 1K к телефону.':
+        'Hold a MIFARE Classic 1K tag against the phone.',
+    'VO Spool': 'VO Spool',
     'NFC': 'NFC',
     'Проверить NFC': 'Check NFC',
     'NFC доступен': 'NFC is available',
@@ -178,6 +194,7 @@ class AppTranslations {
     'Версия данных': 'Data version',
     'Бренд': 'Brand',
     'Подтип (subtype)': 'Subtype',
+    'Подтип': 'Subtype',
     'Нет': 'None',
     'Сопло min, °C': 'Nozzle min, °C',
     'Сопло max, °C': 'Nozzle max, °C',
@@ -256,6 +273,9 @@ class AppTranslations {
     'Файл сохранён': 'File saved',
     'импортированный список': 'imported list',
     'материалов': 'materials',
+    'цвета': 'colors',
+    'производителя.': 'manufacturers.',
+    'производителей.': 'manufacturers.',
     ' брендов.': ' brands.',
     'QIDI legacy: ': 'QIDI legacy: ',
     'активных слотов': 'active slots',

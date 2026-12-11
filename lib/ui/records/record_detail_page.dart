@@ -24,6 +24,8 @@ import '../../services/openspool_tag_service.dart';
 import '../../services/qidi_tag_service.dart';
 import '../../services/snapmaker_status_service.dart';
 import '../snapmaker/snapmaker_send_dialog.dart';
+import '../widgets/vo_design.dart';
+import 'record_swatch.dart';
 
 class RecordDetailPage extends StatefulWidget {
   const RecordDetailPage({required this.record, super.key});
@@ -54,7 +56,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: LText(_record.name),
+        title: const LText('Сохранённая метка'),
         actions: [
           IconButton(
             tooltip: AppTranslations.translate(language, 'Переименовать'),
@@ -68,12 +70,35 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+      body: SafeArea(
+        top: false,
+        child: VoList(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                RecordSwatch(record: _record, size: 52),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: LText(
+                    _record.name,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            if (nfcBusy) ...[
+              const VoNotice('Выполняется NFC-операция', busy: true),
+              const SizedBox(height: 12),
+            ] else if (!available) ...[
+              const VoNotice(
+                'NFC недоступен — чтение и запись метки выключены.',
+              ),
+              const SizedBox(height: 12),
+            ],
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -81,15 +106,10 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                     label: LText(
                       _record.type == TagRecordType.qidi
                           ? qidi?.isValveOil == true
-                              ? 'QIDI · Valve Oil'
-                              : 'QIDI'
+                                ? 'QIDI · Valve Oil'
+                                : 'QIDI'
                           : 'OpenSpool ${_profileLabel()}',
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  LText(
-                    _record.summary,
-                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   LText(
@@ -99,176 +119,179 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                 ],
               ),
             ),
-          ),
-          if (qidi != null) ...[
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (!qidi.isValveOil) ...[
-                      LText(
-                        'Блок 4',
-                        style: Theme.of(context).textTheme.labelMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      SelectableText(
-                        bytesToHexSpace(qidi.rawBlock ?? qidi.toBlock()),
-                        style: const TextStyle(fontFamily: 'monospace'),
-                      ),
-                      const SizedBox(height: 8),
-                      _InfoRow(
-                        label: 'Материал',
-                        value:
-                            qidiMaterialById(
-                              qidi.materialId,
-                              _record.qidiModel ?? QidiPrinterModel.plus4,
-                            )?.name ??
-                            'ID ${qidi.materialId}',
-                      ),
-                      _InfoRow(
-                        label: 'Цвет',
-                        value:
-                            qidiColorById(qidi.colorId)?.name ??
-                            'ID ${qidi.colorId}',
-                      ),
-                      _InfoRow(
-                        label: 'Производитель',
-                        value:
-                            qidiManufacturerById(qidi.manufacturerId)?.name ??
-                            'ID ${qidi.manufacturerId}',
-                      ),
-                    ] else ...[
-                      _InfoRow(label: 'Материал', value: qidi.displayMaterial()),
-                      _InfoRow(
-                        label: 'Бренд',
-                        value: qidi.filamentId == null
-                            ? 'Valve Oil'
-                            : qidiValveOilById(qidi.filamentId!)?.brand ??
-                                'Valve Oil',
-                      ),
-                      _InfoRow(
-                        label: 'Цвет',
-                        value: qidi.colors.map(qidiRgbHex).join(', '),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _busy || !available || nfcBusy ? null : _writeQidi,
-              icon: _busy
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.nfc),
-              label: LText(_busy ? 'Записываю…' : 'Записать на метку'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _exportQidi,
-              icon: const Icon(Icons.save_alt),
-              label: const LText('Экспорт .bin'),
-            ),
-          ],
-          if (os != null) ...[
-            const SizedBox(height: 12),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _InfoRow(label: 'Метка', value: os.ntagType.label),
-                    _InfoRow(label: 'Бренд', value: os.brand ?? '—'),
-                    _InfoRow(label: 'Материал', value: os.type),
-                    _InfoRow(label: 'Подтип', value: os.subtype ?? '—'),
-                    _InfoRow(label: 'Цвет', value: os.colorHex),
-                    _InfoRow(
-                      label: 'Сопло',
-                      value: _tempRange(os.minTemp, os.maxTemp),
-                    ),
-                    _InfoRow(
-                      label: 'Стол',
-                      value: _tempRange(os.bedMinTemp, os.bedMaxTemp),
-                    ),
-                    if (os.alpha != null)
-                      _InfoRow(label: 'Alpha', value: os.alpha!),
-                    if (os.weight != null)
-                      _InfoRow(label: 'Вес', value: '${os.weight} г'),
-                    if (os.diameter != null)
-                      _InfoRow(label: 'Диаметр', value: '${os.diameter} мм'),
-                    if (os.additionalColorHexes.isNotEmpty)
-                      _InfoRow(
-                        label: 'Доп. цвета',
-                        value: os.additionalColorHexes.join(', '),
-                      ),
-                    const Divider(height: 24),
-                    LText(
-                      'JSON',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    SelectableText(
-                      const JsonEncoder.withIndent('  ').convert(
-                        os.toJson(
-                          profile:
-                              _record.openspoolProfile ??
-                              OpenSpoolProfile.standard,
-                          tier: _record.openspoolTier ?? OpenSpoolTier.all,
+            if (qidi != null) ...[
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (!qidi.isValveOil) ...[
+                        _InfoRow(
+                          label: 'Материал',
+                          value:
+                              qidiMaterialById(
+                                qidi.materialId,
+                                _record.qidiModel ?? QidiPrinterModel.plus4,
+                              )?.name ??
+                              'ID ${qidi.materialId}',
                         ),
-                      ),
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                        _InfoRow(
+                          label: 'Цвет',
+                          value:
+                              qidiColorById(qidi.colorId)?.name ??
+                              'ID ${qidi.colorId}',
+                        ),
+                        _InfoRow(
+                          label: 'Производитель',
+                          value:
+                              qidiManufacturerById(qidi.manufacturerId)?.name ??
+                              'ID ${qidi.manufacturerId}',
+                        ),
+                        ExpansionTile(
+                          title: const LText('Блок 4'),
+                          children: [
+                            SelectableText(
+                              bytesToHexSpace(qidi.rawBlock ?? qidi.toBlock()),
+                              style: const TextStyle(fontFamily: 'monospace'),
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        _InfoRow(
+                          label: 'Материал',
+                          value: qidi.displayMaterial(),
+                        ),
+                        _InfoRow(
+                          label: 'Бренд',
+                          value: qidi.filamentId == null
+                              ? 'Valve Oil'
+                              : qidiValveOilById(qidi.filamentId!)?.brand ??
+                                    'Valve Oil',
+                        ),
+                        _InfoRow(
+                          label: 'Цвет',
+                          value: qidi.colors.map(qidiRgbHex).join(', '),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _busy || !available || nfcBusy
-                  ? null
-                  : _writeOpenSpool,
-              icon: _busy
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.nfc),
-              label: LText(_busy ? 'Записываю…' : 'Записать на метку'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _exportOpenSpool,
-              icon: const Icon(Icons.save_alt),
-              label: LText(
-                os.ntagType == OpenSpoolNtagType.ntag216
-                    ? 'Экспорт .bin (924)'
-                    : 'Экспорт .bin (540)',
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _busy || !available || nfcBusy ? null : _writeQidi,
+                icon: _busy
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.nfc),
+                label: LText(_busy ? 'Записываю…' : 'Записать на метку'),
               ),
-            ),
-            if (_record.openspoolProfile == OpenSpoolProfile.u1) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: _busy || snapmakerBlocked ? null : _sendOpenSpool,
-                icon: const Icon(Icons.print_outlined),
-                label: const LText('Отправить на U1'),
+                onPressed: _busy ? null : _exportQidi,
+                icon: const Icon(Icons.save_alt),
+                label: const LText('Экспорт .bin'),
               ),
-              if (snapmakerBlocked) ...[
-                const SizedBox(height: 4),
-                LText(snapmakerHint, style: const TextStyle(fontSize: 12)),
+            ],
+            if (os != null) ...[
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _InfoRow(label: 'Метка', value: os.ntagType.label),
+                      _InfoRow(label: 'Бренд', value: os.brand ?? '—'),
+                      _InfoRow(label: 'Материал', value: os.type),
+                      _InfoRow(label: 'Подтип', value: os.subtype ?? '—'),
+                      _InfoRow(label: 'Цвет', value: os.colorHex),
+                      _InfoRow(
+                        label: 'Сопло',
+                        value: _tempRange(os.minTemp, os.maxTemp),
+                      ),
+                      _InfoRow(
+                        label: 'Стол',
+                        value: _tempRange(os.bedMinTemp, os.bedMaxTemp),
+                      ),
+                      if (os.alpha != null)
+                        _InfoRow(label: 'Alpha', value: os.alpha!),
+                      if (os.weight != null)
+                        _InfoRow(label: 'Вес', value: '${os.weight} г'),
+                      if (os.diameter != null)
+                        _InfoRow(label: 'Диаметр', value: '${os.diameter} мм'),
+                      if (os.additionalColorHexes.isNotEmpty)
+                        _InfoRow(
+                          label: 'Доп. цвета',
+                          value: os.additionalColorHexes.join(', '),
+                        ),
+                      const Divider(height: 24),
+                      ExpansionTile(
+                        title: const LText('JSON'),
+                        children: [
+                          SelectableText(
+                            const JsonEncoder.withIndent('  ').convert(
+                              os.toJson(
+                                profile:
+                                    _record.openspoolProfile ??
+                                    OpenSpoolProfile.standard,
+                                tier:
+                                    _record.openspoolTier ?? OpenSpoolTier.all,
+                              ),
+                            ),
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _busy || !available || nfcBusy
+                    ? null
+                    : _writeOpenSpool,
+                icon: _busy
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.nfc),
+                label: LText(_busy ? 'Записываю…' : 'Записать на метку'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _exportOpenSpool,
+                icon: const Icon(Icons.save_alt),
+                label: LText(
+                  os.ntagType == OpenSpoolNtagType.ntag216
+                      ? 'Экспорт .bin (924)'
+                      : 'Экспорт .bin (540)',
+                ),
+              ),
+              if (_record.openspoolProfile == OpenSpoolProfile.u1) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _busy || snapmakerBlocked ? null : _sendOpenSpool,
+                  icon: const Icon(Icons.print_outlined),
+                  label: const LText('Отправить на U1'),
+                ),
+                if (snapmakerBlocked) ...[
+                  const SizedBox(height: 4),
+                  LText(snapmakerHint, style: const TextStyle(fontSize: 12)),
+                ],
               ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -290,11 +313,12 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     final value = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const LText('Имя записи'),
         content: TextFormField(
           initialValue: _record.name,
           autofocus: true,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
+          decoration: const InputDecoration(label: LText('Имя записи')),
           onChanged: (text) => draft = text,
           onFieldSubmitted: (text) => Navigator.of(context).pop(text),
         ),
@@ -337,6 +361,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const LText('Удалить запись?'),
         content: LText('«${_record.name}» будет удалена.'),
         actions: [
@@ -346,6 +371,10 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             child: const LText('Удалить'),
           ),
         ],
@@ -355,9 +384,11 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
       return;
     }
 
-    await repository.delete(_record.id);
-    if (mounted) {
-      Navigator.of(context).pop();
+    try {
+      await repository.delete(_record.id);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) _message('Не удалось удалить запись: $e');
     }
   }
 
@@ -546,17 +577,6 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 120,
-            child: LText(label, style: Theme.of(context).textTheme.bodySmall),
-          ),
-          Expanded(child: LText(value)),
-        ],
-      ),
-    );
+    return VoDataRow(label: label, value: value);
   }
 }

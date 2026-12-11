@@ -10,6 +10,7 @@ import '../records/records_page.dart';
 import '../settings/settings_page.dart';
 import '../tag/tag_page.dart';
 import '../widgets/l_text.dart';
+import '../widgets/vo_design.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -72,39 +73,87 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       canPop: false,
       onPopInvokedWithResult: _onPopInvoked,
       child: Scaffold(
-        appBar: AppBar(title: const LText('NFC/Spool')),
-        body: IndexedStack(
-          index: index,
-          children: const [NfcPage(), TagPage(), RecordsPage(), SettingsPage()],
+        appBar: AppBar(
+          title: const Row(
+            children: [VoMark(), SizedBox(width: 8), Text('VO Spool')],
+          ),
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: (value) {
-            context.read<AppState>().homeTab = value;
-          },
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.nfc_outlined),
-              selectedIcon: const Icon(Icons.nfc),
-              label: t('NFC'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.sell_outlined),
-              selectedIcon: const Icon(Icons.sell),
-              label: t('Метка'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.inventory_2_outlined),
-              selectedIcon: const Icon(Icons.inventory_2),
-              label: t('Данные'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.settings_outlined),
-              selectedIcon: const Icon(Icons.settings),
-              label: t('Настройки'),
-            ),
-          ],
+        body: SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final pages = IndexedStack(
+                index: index,
+                children: const [
+                  NfcPage(),
+                  TagPage(),
+                  RecordsPage(),
+                  SettingsPage(),
+                ],
+              );
+              if (constraints.maxWidth < 720) return pages;
+              return Row(
+                children: [
+                  NavigationRail(
+                    selectedIndex: index,
+                    labelType: NavigationRailLabelType.all,
+                    onDestinationSelected: (value) => appState.homeTab = value,
+                    destinations: const [
+                      NavigationRailDestination(
+                        icon: Icon(Icons.nfc_outlined),
+                        label: LText('NFC'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.sell_outlined),
+                        label: LText('Метка'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.inventory_2_outlined),
+                        label: LText('Данные'),
+                      ),
+                      NavigationRailDestination(
+                        icon: Icon(Icons.settings_outlined),
+                        label: LText('Настройки'),
+                      ),
+                    ],
+                  ),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: pages),
+                ],
+              );
+            },
+          ),
         ),
+        bottomNavigationBar: MediaQuery.sizeOf(context).width >= 720
+            ? null
+            : NavigationBar(
+                selectedIndex: index,
+                onDestinationSelected: (value) {
+                  context.read<AppState>().homeTab = value;
+                },
+                destinations: [
+                  NavigationDestination(
+                    icon: const Icon(Icons.nfc_outlined),
+                    selectedIcon: const Icon(Icons.nfc),
+                    label: t('NFC'),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.sell_outlined),
+                    selectedIcon: const Icon(Icons.sell),
+                    label: t('Метка'),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    selectedIcon: const Icon(Icons.inventory_2),
+                    label: t('Данные'),
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.settings_outlined),
+                    selectedIcon: const Icon(Icons.settings),
+                    label: t('Настройки'),
+                  ),
+                ],
+              ),
       ),
     );
   }

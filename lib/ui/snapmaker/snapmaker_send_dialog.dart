@@ -11,11 +11,14 @@ import '../../services/snapmaker_status_service.dart';
 
 Future<void> showSnapmakerSendDialog(
   BuildContext context,
-  SnapmakerTagPayload payload,
-) async {
+  SnapmakerTagPayload payload, {
+  SnapmakerService Function(String host, int port)? serviceFactory,
+}) async {
   final sent = await showDialog<bool>(
     context: context,
-    builder: (_) => _SnapmakerSendDialog(payload: payload),
+    barrierDismissible: false,
+    builder: (_) =>
+        _SnapmakerSendDialog(payload: payload, serviceFactory: serviceFactory),
   );
   if (sent == true && context.mounted) {
     ScaffoldMessenger.of(context)
@@ -25,9 +28,10 @@ Future<void> showSnapmakerSendDialog(
 }
 
 class _SnapmakerSendDialog extends StatefulWidget {
-  const _SnapmakerSendDialog({required this.payload});
+  const _SnapmakerSendDialog({required this.payload, this.serviceFactory});
 
   final SnapmakerTagPayload payload;
+  final SnapmakerService Function(String host, int port)? serviceFactory;
 
   @override
   State<_SnapmakerSendDialog> createState() => _SnapmakerSendDialogState();
@@ -67,17 +71,21 @@ class _SnapmakerSendDialogState extends State<_SnapmakerSendDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const LText('Отправить на Snapmaker U1'),
-      content: SizedBox(width: 420, child: _buildContent(context)),
-      actions: [
-        TextButton(
-          onPressed: _sending == null
-              ? () => Navigator.of(context).pop()
-              : null,
-          child: const LText('Закрыть'),
-        ),
-      ],
+    return PopScope(
+      canPop: _sending == null,
+      child: AlertDialog(
+        scrollable: true,
+        title: const LText('Отправить на Snapmaker U1'),
+        content: SizedBox(width: 420, child: _buildContent(context)),
+        actions: [
+          TextButton(
+            onPressed: _sending == null
+                ? () => Navigator.of(context).pop()
+                : null,
+            child: const LText('Закрыть'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -116,27 +124,37 @@ class _SnapmakerSendDialogState extends State<_SnapmakerSendDialog> {
       mainAxisSize: MainAxisSize.min,
       children: _heads!
           .map(
-            (head) => ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CircleAvatar(child: LText('${head.index}')),
-              title: LText(head.material.isEmpty ? 'Пусто' : head.material),
-              subtitle: LText(
-                [
-                  if (head.subtype.isNotEmpty) head.subtype,
-                  if (head.colorHex.isNotEmpty) head.colorHex,
-                ].join(' · '),
+            (head) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LText(
+                    'ToolHead ${head.index}',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  LText(head.material.isEmpty ? 'Пусто' : head.material),
+                  LText(
+                    [
+                      if (head.subtype.isNotEmpty) head.subtype,
+                      if (head.colorHex.isNotEmpty) head.colorHex,
+                    ].join(' · '),
+                  ),
+                  const SizedBox(height: 8),
+                  _sending == head.index
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : OutlinedButton(
+                          onPressed: _sending == null
+                              ? () => _send(head.index)
+                              : null,
+                          child: const LText('Отправить'),
+                        ),
+                ],
               ),
-              trailing: _sending == head.index
-                  ? const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : TextButton(
-                      onPressed: _sending == null
-                          ? () => _send(head.index)
-                          : null,
-                      child: const LText('Отправить'),
-                    ),
             ),
           )
           .toList(),
@@ -150,7 +168,9 @@ class _SnapmakerSendDialogState extends State<_SnapmakerSendDialog> {
       _error = null;
     });
 
-    final service = SnapmakerService(host: store.host, port: store.port);
+    final service =
+        widget.serviceFactory?.call(store.host, store.port) ??
+        SnapmakerService(host: store.host, port: store.port);
     try {
       final filamentDetected = await service.getFilamentDetected(toolHead);
       if (!mounted) {
@@ -160,6 +180,7 @@ class _SnapmakerSendDialogState extends State<_SnapmakerSendDialog> {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
+            scrollable: true,
             title: LText('ToolHead $toolHead занят'),
             content: const LText(
               'В ToolHead уже обнаружен филамент. Перезаписать данные?',

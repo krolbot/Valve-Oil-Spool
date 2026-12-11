@@ -7,11 +7,13 @@ import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../data/openspool/openspool_bin_codec.dart';
+import '../../data/openspool/openspool_data.dart';
 import '../../data/qidi/qidi_bin_codec.dart';
 import '../../data/records/record_repository.dart';
 import '../../data/records/tag_record.dart';
 import '../../l10n/app_translations.dart';
 import 'record_detail_page.dart';
+import 'record_swatch.dart';
 
 class RecordsPage extends StatefulWidget {
   const RecordsPage({super.key});
@@ -34,24 +36,29 @@ class _RecordsPageState extends State<RecordsPage> {
         return Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: LText(
-                      'Сохранённые метки',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                  LText(
+                    'Сохранённые метки',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  OutlinedButton.icon(
-                    onPressed: _importing ? null : () => _importBin(repository),
-                    icon: _importing
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.file_open_outlined),
-                    label: const LText('Импорт .bin'),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _importing
+                          ? null
+                          : () => _importBin(repository),
+                      icon: _importing
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.file_open_outlined),
+                      label: const LText('Импорт .bin'),
+                    ),
                   ),
                 ],
               ),
@@ -59,26 +66,32 @@ class _RecordsPageState extends State<RecordsPage> {
             Expanded(
               child: repository.records.isEmpty
                   ? const _EmptyRecords()
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                      separatorBuilder: (_, _) => const Divider(height: 1),
                       itemCount: repository.records.length,
                       itemBuilder: (context, index) {
                         final record = repository.records[index];
-                        return Card(
-                          child: ListTile(
-                            leading: Icon(
-                              record.type == TagRecordType.qidi
-                                  ? Icons.memory
-                                  : Icons.nfc,
-                            ),
-                            title: LText(record.name),
-                            subtitle: LText(record.summary),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    RecordDetailPage(record: record),
-                              ),
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                          ),
+                          leading: RecordSwatch(record: record),
+                          title: LText(record.name),
+                          subtitle: LText(switch (record.type) {
+                            TagRecordType.qidi =>
+                              record.qidiData?.isValveOil == true
+                                  ? 'QIDI · Valve Oil'
+                                  : 'QIDI legacy',
+                            TagRecordType.openspool =>
+                              record.openspoolProfile == OpenSpoolProfile.u1
+                                  ? 'Snapmaker U1'
+                                  : 'OpenSpool',
+                          }),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => RecordDetailPage(record: record),
                             ),
                           ),
                         );
@@ -154,7 +167,7 @@ class _EmptyRecords extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return SingleChildScrollView(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -165,6 +178,7 @@ class _EmptyRecords extends StatelessWidget {
             LText(
               'Пока нет сохранённых меток',
               style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             const LText(
@@ -172,6 +186,12 @@ class _EmptyRecords extends StatelessWidget {
               'и нажмите «Сохранить в данные». Также можно импортировать '
               'совместимый .bin.',
               textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: () => context.read<AppState>().homeTab = 1,
+              icon: const Icon(Icons.sell_outlined),
+              label: const LText('Открыть метку'),
             ),
           ],
         ),

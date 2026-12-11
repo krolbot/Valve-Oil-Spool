@@ -90,24 +90,21 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Row(
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: _busy || !_initialized
-                            ? null
-                            : _saveAndRefresh,
-                        icon: const Icon(Icons.save_outlined),
-                        label: const LText('Сохранить'),
-                      ),
+                    FilledButton.icon(
+                      onPressed: _busy || !_initialized
+                          ? null
+                          : _saveAndRefresh,
+                      icon: const Icon(Icons.save_outlined),
+                      label: const LText('Сохранить'),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _busy ? null : _refresh,
-                        icon: const Icon(Icons.refresh),
-                        label: const LText('Проверить'),
-                      ),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _refresh,
+                      icon: const Icon(Icons.refresh),
+                      label: const LText('Проверить'),
                     ),
                   ],
                 ),

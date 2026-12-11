@@ -1,6 +1,6 @@
 # Valve Oil QIDI catalog
 
-NFC/Spool embeds a source-only catalog for the **Valve Oil QIDI v1** tag
+VO Spool embeds a source-only catalog for the **Valve Oil QIDI v1** tag
 layout. It contains the de-duplicated union of the QIDI firmware stock list
 (QIDI, Generic, and its listed third-party brands) and Valve Oil's generated
 Anycubic, Bambu, Creality, Elegoo, and Polymaker entries.

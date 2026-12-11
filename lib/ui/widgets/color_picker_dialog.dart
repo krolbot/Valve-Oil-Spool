@@ -28,6 +28,7 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
   Widget build(BuildContext context) {
     final selected = widget.selectedHex.toUpperCase();
     return AlertDialog(
+      scrollable: true,
       title: const LText('Выбор цвета'),
       content: SizedBox(
         width: 360,
@@ -35,48 +36,23 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 6,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-              ),
-              itemCount: openSpoolDefaultColors.length,
-              itemBuilder: (context, index) {
-                final hex = openSpoolDefaultColors[index].toUpperCase();
-                final color = _parseColor(hex);
-                final isSelected = hex == selected;
-                return Tooltip(
-                  message: hex,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => Navigator.of(context).pop(hex),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: color,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isSelected
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.outline,
-                          width: isSelected ? 3 : 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final value in openSpoolDefaultColors)
+                  _swatch(value.toUpperCase(), selected),
+              ],
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _customCtrl,
               textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                label: LText('Свой HEX'),
+              decoration: InputDecoration(
+                label: const LText('Свой HEX'),
                 hintText: '#RRGGBB',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                error: _error == null ? null : LText(_error!),
               ),
               onChanged: (_) {
                 if (_error != null) {
@@ -84,13 +60,6 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
                 }
               },
             ),
-            if (_error != null) ...[
-              const SizedBox(height: 6),
-              LText(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ],
           ],
         ),
       ),
@@ -111,6 +80,45 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
       return;
     }
     Navigator.of(context).pop('#${raw.toUpperCase()}');
+  }
+
+  Widget _swatch(String hex, String selected) {
+    final color = _parseColor(hex);
+    final isSelected = hex == selected;
+    return Tooltip(
+      message: hex,
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: hex,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => Navigator.pop(context, hex),
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: isSelected
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.outline,
+                width: isSelected ? 3 : 1,
+              ),
+            ),
+            child: isSelected
+                ? Icon(
+                    Icons.check,
+                    color: color.computeLuminance() > .5
+                        ? Colors.black
+                        : Colors.white,
+                  )
+                : null,
+          ),
+        ),
+      ),
+    );
   }
 
   Color _parseColor(String hex) {

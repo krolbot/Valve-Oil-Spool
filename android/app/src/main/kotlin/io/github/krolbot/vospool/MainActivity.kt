@@ -1,4 +1,4 @@
-package io.github.kompumaster.nfcspool
+package io.github.krolbot.vospool
 
 import io.flutter.embedding.android.FlutterActivity
 

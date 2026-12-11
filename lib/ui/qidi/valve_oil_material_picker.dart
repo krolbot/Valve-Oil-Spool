@@ -34,12 +34,14 @@ class ValveOilMaterialPicker extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(selected.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(
+                  selected.name,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 Text(
                   '${selected.brand} · ${selected.material} · '
                   '${selected.nozzleMin}–${selected.nozzleMax} °C',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
@@ -82,7 +84,9 @@ class _ValveOilMaterialSheetState extends State<_ValveOilMaterialSheet> {
     }).toList();
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: DraggableScrollableSheet(
           expand: false,
           initialChildSize: .72,
@@ -90,6 +94,20 @@ class _ValveOilMaterialSheetState extends State<_ValveOilMaterialSheet> {
           maxChildSize: .94,
           builder: (context, controller) => Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 8, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: LText(
+                        'Материал',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    const CloseButton(),
+                  ],
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                 child: DropdownButtonFormField<String>(
@@ -101,8 +119,16 @@ class _ValveOilMaterialSheetState extends State<_ValveOilMaterialSheet> {
                     border: OutlineInputBorder(),
                   ),
                   items: [
-                    const DropdownMenuItem(value: '', child: LText('Все производители')),
-                    for (final brand in (qidiValveOilCatalog.map((entry) => entry.brand).toSet().toList()..sort()))
+                    const DropdownMenuItem(
+                      value: '',
+                      child: LText('Все производители'),
+                    ),
+                    for (final brand
+                        in (qidiValveOilCatalog
+                            .map((entry) => entry.brand)
+                            .toSet()
+                            .toList()
+                          ..sort()))
                       DropdownMenuItem(value: brand, child: Text(brand)),
                   ],
                   onChanged: (value) => setState(() => _brand = value ?? ''),
