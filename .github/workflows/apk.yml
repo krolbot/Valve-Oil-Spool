@@ -106,10 +106,15 @@ jobs:
           CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
         run: |
           python3 - <<'PY'
-          import glob, hashlib, json, os, re, shutil, subprocess
+          import glob, hashlib, json, os, re, shutil, subprocess, zipfile
           from pathlib import Path
           tools = max(glob.glob(os.environ['ANDROID_HOME'] + '/build-tools/*'), key=lambda p: tuple(int(x) for x in Path(p).name.split('.') if x.isdigit()))
           source = Path('build/app/outputs/flutter-apk/app-release.apk')
+          # Dart JNI lookups are invisible to R8; check their runtime descriptors.
+          with zipfile.ZipFile(source) as apk:
+              dex = b''.join(apk.read(name) for name in apk.namelist() if re.fullmatch(r'classes\d*\.dex', name))
+          for runtime_class in ('kotlin/coroutines/Continuation', 'kotlin/coroutines/intrinsics/CoroutineSingletons', 'kotlin/coroutines/intrinsics/IntrinsicsKt', 'kotlin/Result', 'kotlin/Result$Failure', 'kotlin/Unit'):
+              assert ('L' + runtime_class + ';').encode() + b'\0' in dex, f'Missing JNI runtime class: {runtime_class}'
           if os.environ['CANDIDATE_SHA256']:
               assert hashlib.sha256(source.read_bytes()).hexdigest() == os.environ['CANDIDATE_SHA256']
           signature = subprocess.check_output([tools + '/apksigner', 'verify', '--verbose', '--print-certs', str(source)], text=True)
