@@ -79,6 +79,7 @@ class AppState extends ChangeNotifier {
   static const String _qidiColorKey = 'qidi_color_id';
   static const String _qidiManufacturerKey = 'qidi_manufacturer_id';
   static const String _qidiFormatKey = 'qidi_write_format';
+  static const String _legacyQidiKey = 'legacy_qidi_enabled';
   static const String _qidiValveOilIdKey = 'qidi_valve_oil_id';
   static const String _qidiValveOilColorKey = 'qidi_valve_oil_color';
   static const String _qidiValveOilColorsKey = 'qidi_valve_oil_colors_v2';
@@ -95,6 +96,7 @@ class AppState extends ChangeNotifier {
   int _qidiColorId = 1;
   int _qidiManufacturerId = 1;
   QidiTagFormat _qidiWriteFormat = QidiTagFormat.valveOil;
+  bool _legacyQidiEnabled = false;
   String? _qidiValveOilId;
   List<String> _qidiValveOilColors = ['#FFFFFF'];
   String _moonrakerUrl = '';
@@ -144,6 +146,7 @@ class AppState extends ChangeNotifier {
             : ['#FFFFFF'];
       }
       final qidiFormatName = prefs.getString(_qidiFormatKey);
+      _legacyQidiEnabled = prefs.getBool(_legacyQidiKey) ?? false;
 
       if (modeName != null) {
         _mode =
@@ -159,7 +162,7 @@ class AppState extends ChangeNotifier {
                 .firstOrNull ??
             _qidiModel;
       }
-      if (qidiFormatName != null) {
+      if (_legacyQidiEnabled && qidiFormatName != null) {
         _qidiWriteFormat =
             QidiTagFormat.values
                 .where((value) => value.name == qidiFormatName)
@@ -219,6 +222,7 @@ class AppState extends ChangeNotifier {
       await prefs.setInt(_qidiColorKey, _qidiColorId);
       await prefs.setInt(_qidiManufacturerKey, _qidiManufacturerId);
       await prefs.setString(_qidiFormatKey, _qidiWriteFormat.name);
+      await prefs.setBool(_legacyQidiKey, _legacyQidiEnabled);
       await prefs.setStringList(_qidiValveOilColorsKey, _qidiValveOilColors);
       await prefs.setString(_moonrakerUrlKey, _moonrakerUrl);
       if (_qidiValveOilName == null) {
@@ -336,7 +340,20 @@ class AppState extends ChangeNotifier {
 
   QidiTagFormat get qidiWriteFormat => _qidiWriteFormat;
 
+  bool get legacyQidiEnabled => _legacyQidiEnabled;
+
+  set legacyQidiEnabled(bool value) {
+    if (_legacyQidiEnabled == value) return;
+    _legacyQidiEnabled = value;
+    if (!value) _qidiWriteFormat = QidiTagFormat.valveOil;
+    unawaited(_persist());
+    notifyListeners();
+  }
+
+  bool canWriteQidi(QidiTagData data) => data.isValveOil || _legacyQidiEnabled;
+
   set qidiWriteFormat(QidiTagFormat value) {
+    if (value == QidiTagFormat.legacy && !_legacyQidiEnabled) return;
     if (_qidiWriteFormat == value) return;
     _qidiWriteFormat = value;
     unawaited(_persist());

@@ -180,6 +180,7 @@ void main() {
         transport.fail = true;
         await h.tapText('Записать метку', 'Write tag');
         await h.capture('valve-oil-write-error');
+        h.app.legacyQidiEnabled = true;
         h.app.qidiWriteFormat = QidiTagFormat.legacy;
         await h.show(QidiPage(transport: FixtureTransport.qidi(fixtureLegacy)));
         await h.tapText('Записать', 'Write');
@@ -217,7 +218,7 @@ void main() {
           fixtureRecord('os', os: true),
         ]);
         await h.show(const RecordsPage());
-        expect(find.text('QIDI · Valve Oil'), findsOneWidget);
+        expect(find.text('Valve Oil'), findsOneWidget);
         expect(find.text('QIDI legacy'), findsOneWidget);
         for (final record in h.records.items) {
           expect(find.text(record.name), findsOneWidget);
@@ -245,10 +246,10 @@ void main() {
         await h.show(const SettingsPage());
         await h.capture('settings-top');
         await h.bottom('settings-about');
-        await h.tapText('Проверить', 'Check');
+        await h.tapText('Сохранить и проверить', 'Save and check');
         await h.capture('settings-printer-connected');
         h.status.fail = true;
-        await h.tapText('Проверить', 'Check');
+        await h.tapText('Сохранить и проверить', 'Save and check');
         await h.capture('settings-printer-error');
         h.status.fail = false;
         await h.lists.importCfg(

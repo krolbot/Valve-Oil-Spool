@@ -364,6 +364,17 @@ class SpoolmanClient {
         if (response.statusCode >= 200 && response.statusCode < 300) rethrow;
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
+        if (response.statusCode == 404 &&
+            endpoint.startsWith('/server/spoolman/')) {
+          final info = await _moonraker('GET', '/server/info');
+          final components = _map(info)['components'];
+          if (components is List && !components.contains('spoolman')) {
+            throw SpoolmanException(
+              'Spoolman не настроен в Moonraker. Настройте Spoolman на принтере, затем повторите подключение.',
+              statusCode: 404,
+            );
+          }
+        }
         throw SpoolmanException(
           _statusMessage(response.statusCode),
           statusCode: response.statusCode,

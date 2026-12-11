@@ -10,7 +10,7 @@ class ValveOilMaterialPicker extends StatelessWidget {
     super.key,
   });
 
-  final QidiValveOilMaterial selected;
+  final QidiValveOilMaterial? selected;
   final ValueChanged<QidiValveOilMaterial> onChanged;
 
   @override
@@ -34,15 +34,16 @@ class ValveOilMaterialPicker extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  selected.name,
+                LText(
+                  selected?.name ?? 'Выбрать профиль',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                Text(
-                  '${selected.brand} · ${selected.material} · '
-                  '${selected.nozzleMin}–${selected.nozzleMax} °C',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                if (selected != null)
+                  Text(
+                    '${selected!.brand} · ${selected!.material} · '
+                    '${selected!.nozzleMin}–${selected!.nozzleMax} °C',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
               ],
             ),
           ),
@@ -56,7 +57,7 @@ class ValveOilMaterialPicker extends StatelessWidget {
 class _ValveOilMaterialSheet extends StatefulWidget {
   const _ValveOilMaterialSheet({required this.selected});
 
-  final QidiValveOilMaterial selected;
+  final QidiValveOilMaterial? selected;
 
   @override
   State<_ValveOilMaterialSheet> createState() => _ValveOilMaterialSheetState();
@@ -162,13 +163,13 @@ class _ValveOilMaterialSheetState extends State<_ValveOilMaterialSheet> {
                           final material = matches[index];
                           return ListTile(
                             key: ValueKey('valve-oil-material-${material.id}'),
-                            selected: material.id == widget.selected.id,
+                            selected: material.id == widget.selected?.id,
                             title: Text(material.name),
                             subtitle: Text(
                               '${material.brand} · ${material.material} · '
                               '${material.nozzleMin}–${material.nozzleMax} °C',
                             ),
-                            trailing: material.id == widget.selected.id
+                            trailing: material.id == widget.selected?.id
                                 ? const Icon(Icons.check)
                                 : null,
                             onTap: () => Navigator.of(context).pop(material),

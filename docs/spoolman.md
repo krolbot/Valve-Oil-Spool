@@ -1,6 +1,6 @@
 # Spoolman integration
 
-Open **Spoolman** in VO Spool and enter the printer's **Moonraker URL**, including a reverse-proxy path prefix if needed. Moonraker must already have its Spoolman integration configured. The optional Moonraker API key is stored using the platform's secure storage, associated with that exact URL. Changing the address clears the key input; keys are not stored in ordinary preferences, URLs, records or tag files. Android automatic backup is disabled so encrypted credentials cannot be restored without their device key.
+Open **Spoolman** in VO Spool and enter the printer's **Moonraker URL**, including a reverse-proxy path prefix if needed. Moonraker must already have its Spoolman integration configured. The optional Moonraker API key is stored using the platform's secure storage, associated with that exact URL. Editing an address preserves typed input. On connection, an unchanged saved key is reused only for the same normalized printer URL; switching printers requires an explicitly entered key; keys are not stored in ordinary preferences, URLs, records or tag files. Android automatic backup is disabled so encrypted credentials cannot be restored without their device key.
 
 All inventory requests use the same printer's proxy:
 
@@ -9,6 +9,10 @@ VO Spool -> Moonraker /server/spoolman/proxy -> configured Spoolman /v1/*
 ```
 
 This deliberately avoids selecting a spool from a different inventory than the printer uses. The app does not configure Spoolman, restart services, or connect to a second independent inventory. Use HTTPS for connections outside a trusted local network.
+
+## Connection guidance
+
+Find the printer IP in its network settings and use `http://<printer-ip>:7125` for a direct Moonraker connection. A trusted local client normally needs no API key. If the printer responds but Moonraker has no Spoolman component, the app reports the missing setup instead of displaying inventory controls. Configure Spoolman on the printer before retrying; entering a Spoolman server URL in the Moonraker field is not a substitute.
 
 ## Choose a spool and prepare a tag
 

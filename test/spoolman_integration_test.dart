@@ -99,6 +99,15 @@ void main() {
     );
     expect(
       tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+      'fixture-only-not-a-real-key',
+    );
+    await h.tapText('Подключить', 'Connect');
+    expect(
+      await const FlutterSecureStorage().read(key: 'moonraker_connection'),
+      isNull,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
       isEmpty,
     );
   });

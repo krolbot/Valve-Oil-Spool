@@ -178,7 +178,7 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
         LText('Spoolman', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
         const LText(
-          'Spoolman должен быть настроен на принтере. Укажите адрес Moonraker.',
+          'IP-адрес принтера указан в его сетевых настройках. Spoolman должен быть настроен на принтере.',
         ),
         const SizedBox(height: 12),
         _ConnectionCard(
@@ -188,12 +188,14 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
           onConnect: _connect,
         ),
         const SizedBox(height: 12),
-        if (_client == null)
-          const VoNotice(
-            'Enter a Moonraker address to load the printer inventory.',
-          )
-        else ...[
-          _StatusCard(state: _printer),
+        if (_error != null) _Error(message: _error!),
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (_page != null) ...[
+          if (_printer != null) _StatusCard(state: _printer),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('spoolman-search'),
@@ -259,14 +261,7 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
                 ),
             ],
           ),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.all(20),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          if (_error != null) _Error(message: _error!),
-          if (!_loading && _error == null && _page == null)
-            const VoNotice('Tap Обновить to load spools.'),
+
           if (!_loading &&
               _error == null &&
               _page != null &&
@@ -365,12 +360,15 @@ class _ConnectionCardState extends State<_ConnectionCard> {
   late final TextEditingController _url = TextEditingController(
     text: widget.initialUrl,
   );
-  final TextEditingController _apiKey = TextEditingController();
+  late final TextEditingController _apiKey = TextEditingController(
+    text: widget.initialKey ?? '',
+  );
+  bool _keyEdited = false;
   bool _connecting = false;
   @override
   void didUpdateWidget(covariant _ConnectionCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialKey != widget.initialKey) {
+    if (!_keyEdited && oldWidget.initialKey != widget.initialKey) {
       _apiKey.text = widget.initialKey ?? '';
     }
   }
@@ -391,9 +389,7 @@ class _ConnectionCardState extends State<_ConnectionCard> {
           TextField(
             controller: _url,
             keyboardType: TextInputType.url,
-            onChanged: (value) {
-              if (value != widget.initialUrl) _apiKey.clear();
-            },
+            enabled: !_connecting,
             decoration: const InputDecoration(
               label: LText('Адрес Moonraker'),
               hintText: 'http://printer.local:7125',
@@ -404,8 +400,12 @@ class _ConnectionCardState extends State<_ConnectionCard> {
           TextField(
             controller: _apiKey,
             obscureText: true,
+            enabled: !_connecting,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (_) => _keyEdited = true,
             decoration: const InputDecoration(
-              label: LText('API-ключ Moonraker (необязательно)'),
+              label: LText('API-ключ (необязательно)'),
               border: OutlineInputBorder(),
             ),
           ),
@@ -418,12 +418,24 @@ class _ConnectionCardState extends State<_ConnectionCard> {
                   : () async {
                       setState(() => _connecting = true);
                       try {
+                        final samePrinter =
+                            _url.text.trim().replaceFirst(RegExp(r'/$'), '') ==
+                            widget.initialUrl.trim().replaceFirst(
+                              RegExp(r'/$'),
+                              '',
+                            );
+                        if (!_keyEdited && !samePrinter) _apiKey.clear();
                         await widget.onConnect(
                           _url.text,
                           _apiKey.text.trim().isEmpty
                               ? null
                               : _apiKey.text.trim(),
                         );
+                        if (mounted &&
+                            _url.text.trim().replaceFirst(RegExp(r'/$'), '') ==
+                                widget.initialUrl) {
+                          _keyEdited = false;
+                        }
                       } finally {
                         if (mounted) setState(() => _connecting = false);
                       }
@@ -446,7 +458,7 @@ class _StatusCard extends StatelessWidget {
       return const Card(
         child: Padding(
           padding: EdgeInsets.all(12),
-          child: LText('Printer status not loaded.'),
+          child: LText('Состояние принтера ещё не загружено.'),
         ),
       );
     }
@@ -607,13 +619,21 @@ class _SpoolDetailState extends State<_SpoolDetail> {
               runSpacing: 6,
               children: [
                 for (var slot = 0; slot <= 16; slot++)
-                  OutlinedButton(
+                  OutlinedButton.icon(
                     onPressed:
                         spool['archived'] == true &&
                             widget.printer?.slots[slot] != spool['id']
                         ? null
                         : () => _bind(context, slot),
-                    child: LText(
+                    icon: Icon(
+                      widget.printer?.slots[slot] == spool['id']
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      semanticLabel: widget.printer?.slots[slot] == spool['id']
+                          ? context.tr('Назначено этой катушке')
+                          : null,
+                    ),
+                    label: LText(
                       slot == 16
                           ? 'Внешняя катушка'
                           : 'Box ${slot ~/ 4 + 1} · ${slot % 4 + 1}',
@@ -627,7 +647,11 @@ class _SpoolDetailState extends State<_SpoolDetail> {
     ),
   );
 
-  Future<bool> _confirm(String title, String message) async =>
+  Future<bool> _confirm(
+    String title,
+    String message, {
+    String action = 'Подтвердить',
+  }) async =>
       await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -640,7 +664,7 @@ class _SpoolDetailState extends State<_SpoolDetail> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const LText('Подтвердить'),
+              child: LText(action),
             ),
           ],
         ),
@@ -685,6 +709,7 @@ class _SpoolDetailState extends State<_SpoolDetail> {
     if (!await _confirm(
       clear ? 'Убрать назначение катушки?' : 'Назначить катушку слоту?',
       '$prefix$label: ${current ?? '—'} → ${clear ? '—' : spool['id']}\n${context.tr('Для запоминания NFC-метки сначала дайте Box прочитать её в этом слоте.')}',
+      action: clear ? 'Убрать назначение' : 'Назначить',
     )) {
       return;
     }
@@ -833,9 +858,7 @@ class _SpoolDetailState extends State<_SpoolDetail> {
                     '${spoolFilament(fresh)['name'] ?? ''} · ${spoolFilament(fresh)['material'] ?? ''}',
                   ),
                   ValveOilMaterialPicker(
-                    selected:
-                        selected ??
-                        qidiValveOilById(app.qidiValveOilId ?? 'QFA00')!,
+                    selected: selected,
                     onChanged: (value) => update(() => selected = value),
                   ),
                 ],

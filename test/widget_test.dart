@@ -73,7 +73,7 @@ void main() {
     await tester.tap(find.text('Метка'));
     await tester.pump();
 
-    expect(find.text('Чтение QIDI-метки'), findsOneWidget);
+    expect(find.text('Чтение метки'), findsOneWidget);
     expect(
       find.text('NFC недоступен — чтение и запись метки выключены.'),
       findsWidgets,
@@ -83,6 +83,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Язык / Language'), findsOneWidget);
-    expect(find.text('QIDI CFG не импортирован'), findsOneWidget);
+    expect(find.text('QIDI CFG не импортирован'), findsNothing);
+    expect(find.text('Старые метки QIDI'), findsOneWidget);
   });
 }

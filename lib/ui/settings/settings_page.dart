@@ -73,63 +73,72 @@ class _SettingsPageState extends State<SettingsPage> {
           onTap: () => app.homeTab = 3,
         ),
         const SizedBox(height: 16),
-        LText('QIDI legacy', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.list_alt),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: LText(
-                        lists.hasCfg
-                            ? 'QIDI CFG: ${lists.cfgName ?? 'импортирован'}'
-                            : 'QIDI CFG не импортирован',
-                        style: Theme.of(context).textTheme.titleSmall,
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const LText('Старые метки QIDI'),
+          value: app.legacyQidiEnabled,
+          onChanged: (value) => app.legacyQidiEnabled = value,
+        ),
+        if (app.legacyQidiEnabled) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.list_alt),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: LText(
+                          lists.hasCfg
+                              ? 'QIDI CFG: ${lists.cfgName ?? 'импортирован'}'
+                              : 'QIDI CFG не импортирован',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                LText(
-                  lists.hasCfg
-                      ? 'Списки материалов заблокированы: '
-                            '${lists.slots.where((slot) => slot.isActive).length} '
-                            'активных слотов.'
-                      : 'Можно импортировать officiall_filas_list.cfg с принтера.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton.tonalIcon(
-                      onPressed: _cfgBusy ? null : _importCfg,
-                      icon: _cfgBusy
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.file_open_outlined),
-                      label: const LText('Импорт .cfg'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _cfgBusy || !lists.hasCfg ? null : _clearCfg,
-                      icon: const Icon(Icons.restart_alt),
-                      label: const LText('Сбросить'),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  LText(
+                    lists.hasCfg
+                        ? 'Списки материалов заблокированы: '
+                              '${lists.slots.where((slot) => slot.isActive).length} '
+                              'активных слотов.'
+                        : 'Можно импортировать officiall_filas_list.cfg с принтера.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: _cfgBusy ? null : _importCfg,
+                        icon: _cfgBusy
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.file_open_outlined),
+                        label: const LText('Импорт .cfg'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _cfgBusy || !lists.hasCfg ? null : _clearCfg,
+                        icon: const Icon(Icons.restart_alt),
+                        label: const LText('Сбросить'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
+        ],
         const SizedBox(height: 24),
         const Divider(),
         const SizedBox(height: 8),
@@ -144,10 +153,11 @@ class _SettingsPageState extends State<SettingsPage> {
           '${qidiValveOilCatalog.map((item) => item.brand).toSet().length} брендов.',
         ),
         const SizedBox(height: 4),
-        LText(
-          'QIDI legacy: ${lists.materialsFor(app.qidiModel).length} материалов · '
-          '24 цвета · 2 производителя.',
-        ),
+        if (app.legacyQidiEnabled)
+          LText(
+            'QIDI legacy: ${lists.materialsFor(app.qidiModel).length} материалов · '
+            '24 цвета · 2 производителя.',
+          ),
         const SizedBox(height: 4),
         LText(
           'OpenSpool: ${openSpoolMaterials.length} материалов · '

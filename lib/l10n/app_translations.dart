@@ -71,6 +71,23 @@ class AppTranslations {
   };
 
   static const Map<String, String> _en = {
+    'Старые метки QIDI': 'Legacy QIDI tags',
+    'Включите «Старые метки QIDI» в настройках.':
+        'Enable “Legacy QIDI tags” in Settings.',
+    'Чтение метки': 'Read tag',
+    'Нажмите «Прочитать метку», затем приложите MIFARE Classic 1K к телефону.':
+        'Tap “Read tag”, then hold a MIFARE Classic 1K tag against the phone.',
+    'Нажмите «Прочитать метку», затем приложите NTAG215 или NTAG216 к телефону. NTAG213 не поддерживается.': 'Tap “Read tag”, then hold an NTAG215 or NTAG216 against the phone. NTAG213 is not supported.',
+    'IP-адрес принтера указан в его сетевых настройках. Spoolman должен быть настроен на принтере.': 'Find the printer IP in its network settings. Spoolman must be configured on the printer.',
+    'Spoolman не настроен в Moonraker. Настройте Spoolman на принтере, затем повторите подключение.': 'Spoolman is not configured in Moonraker. Set up Spoolman on the printer, then connect again.',
+    'API-ключ (необязательно)': 'API key (optional)',
+    'Сохранить и проверить': 'Save and check',
+    'Адрес принтера': 'Printer address',
+    'Головка': 'Toolhead',
+    'Выбрать профиль': 'Choose profile',
+    'Убрать назначение': 'Clear assignment',
+    'Назначить': 'Assign',
+    'Назначено этой катушке': 'Assigned to this spool',
     'Подключить принтер': 'Connect printer',
     'Назначение слота изменилось. Обновите состояние и подтвердите заново.':
         'The slot assignment changed. Refresh and confirm again.',

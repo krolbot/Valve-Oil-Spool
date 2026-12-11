@@ -115,8 +115,8 @@ class _QidiPageState extends State<QidiPage> {
           const SizedBox(height: 16),
         ],
         const _SectionTitle(
-          title: 'Чтение QIDI-метки',
-          subtitle: 'Приложите MIFARE Classic 1K к телефону.',
+          title: 'Чтение метки',
+          subtitle: 'Нажмите «Прочитать метку», затем приложите MIFARE Classic 1K к телефону.',
         ),
         if (!available) ...[
           const SizedBox(height: 12),
@@ -136,25 +136,15 @@ class _QidiPageState extends State<QidiPage> {
           label: LText(_busy ? 'Читаю…' : 'Прочитать метку'),
         ),
         const SizedBox(height: 16),
-        if (readError != null) ...[
-          _ErrorCard(message: readError),
-          const SizedBox(height: 12),
-          const _HintCard(
-            text:
-                'Приложите QIDI-метку к телефону и нажмите «Прочитать метку».',
-          ),
-        ] else if (_readData != null)
+        if (readError != null)
+          _ErrorCard(message: readError)
+        else if (_readData != null)
           _ReadResultCard(
             data: _readData!,
             model: model,
             lists: lists,
             saving: _busy,
             onSave: () => _saveData(_readData!),
-          )
-        else
-          const _HintCard(
-            text:
-                'Приложите QIDI-метку к телефону и нажмите «Прочитать метку».',
           ),
       ],
     );
@@ -375,7 +365,8 @@ class _QidiPageState extends State<QidiPage> {
           subtitle: 'Для принтеров с Valve Oil.',
         ),
         const SizedBox(height: 16),
-        const _FormatSelector(selected: QidiTagFormat.valveOil),
+        if (context.watch<AppState>().legacyQidiEnabled)
+          const _FormatSelector(selected: QidiTagFormat.valveOil),
         if (!available) ...[
           const SizedBox(height: 12),
           const _HintCard(
@@ -543,6 +534,12 @@ class _QidiPageState extends State<QidiPage> {
   }
 
   Future<void> _write(QidiTagData data) async {
+    if (!context.read<AppState>().canWriteQidi(data)) {
+      setState(
+        () => _writeError = 'Включите «Старые метки QIDI» в настройках.',
+      );
+      return;
+    }
     final nfc = context.read<NfcService>();
     if (!nfc.isAvailable) {
       setState(() => _writeError = 'NFC недоступен.');
@@ -564,7 +561,7 @@ class _QidiPageState extends State<QidiPage> {
         return;
       }
       setState(() => _readData = data);
-      _showMessage('QIDI-метка записана и проверена');
+      _showMessage('Метка записана и проверена');
     } catch (e) {
       if (mounted) {
         setState(() => _writeError = e.toString());

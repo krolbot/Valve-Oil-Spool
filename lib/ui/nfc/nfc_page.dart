@@ -129,8 +129,8 @@ class NfcPage extends StatelessWidget {
         const SizedBox(height: 8),
         const _InfoLine(
           icon: Icons.memory,
-          title: 'QIDI',
-          text: 'MIFARE Classic 1K, блок 4, ключ A FFFFFFFFFFFF.',
+          title: 'Valve Oil',
+          text: 'MIFARE Classic 1K.',
         ),
         const SizedBox(height: 8),
         const _InfoLine(

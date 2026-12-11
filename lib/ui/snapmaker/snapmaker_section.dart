@@ -72,9 +72,11 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
               children: [
                 TextField(
                   controller: _hostCtrl,
+                  enabled: !_busy,
+                  onChanged: (_) => _clearStatus(),
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
-                    label: LText('Host / IP'),
+                    label: LText('Адрес принтера'),
                     hintText: '192.168.1.10',
                     border: OutlineInputBorder(),
                   ),
@@ -82,6 +84,8 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _portCtrl,
+                  enabled: !_busy,
+                  onChanged: (_) => _clearStatus(),
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     label: LText('Порт'),
@@ -99,12 +103,7 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
                           ? null
                           : _saveAndRefresh,
                       icon: const Icon(Icons.save_outlined),
-                      label: const LText('Сохранить'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: _busy ? null : _refresh,
-                      icon: const Icon(Icons.refresh),
-                      label: const LText('Проверить'),
+                      label: const LText('Сохранить и проверить'),
                     ),
                   ],
                 ),
@@ -144,15 +143,6 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
               child: CircularProgressIndicator(),
             ),
           )
-        else if (_toolHeads.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: LText(
-                'Нажмите «Проверить», чтобы загрузить состояние ToolHead.',
-              ),
-            ),
-          )
         else
           ..._toolHeads.map(_toolHeadCard),
       ],
@@ -171,7 +161,7 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
             color: color == null ? null : _contrastColor(color),
           ),
         ),
-        title: LText('ToolHead ${head.index}'),
+        title: LText('Головка ${head.index}'),
         subtitle: LText(
           head.empty
               ? 'Пусто'
@@ -212,23 +202,12 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
     }
   }
 
-  Future<void> _refresh() async {
-    final store = context.read<SnapmakerSettingsStore>();
+  void _clearStatus() {
     setState(() {
-      _busy = true;
       _error = null;
+      _status = null;
+      _toolHeads = [];
     });
-    try {
-      await _refreshInternal(store);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = snapmakerFriendlyError(e));
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
   }
 
   Future<void> _refreshInternal(SnapmakerSettingsStore store) async {

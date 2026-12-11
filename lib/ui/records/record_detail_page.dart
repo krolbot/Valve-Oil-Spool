@@ -106,8 +106,8 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                     label: LText(
                       _record.type == TagRecordType.qidi
                           ? qidi?.isValveOil == true
-                                ? 'QIDI · Valve Oil'
-                                : 'QIDI'
+                                ? 'Valve Oil'
+                                : 'QIDI legacy'
                           : 'OpenSpool ${_profileLabel()}',
                     ),
                   ),
@@ -180,8 +180,18 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                 ),
               ),
               const SizedBox(height: 16),
+              if (!context.watch<AppState>().canWriteQidi(qidi)) ...[
+                const VoNotice('Включите «Старые метки QIDI» в настройках.'),
+                const SizedBox(height: 8),
+              ],
               FilledButton.icon(
-                onPressed: _busy || !available || nfcBusy ? null : _writeQidi,
+                onPressed:
+                    _busy ||
+                        !available ||
+                        nfcBusy ||
+                        !context.watch<AppState>().canWriteQidi(qidi)
+                    ? null
+                    : _writeQidi,
                 icon: _busy
                     ? const SizedBox.square(
                         dimension: 18,
@@ -395,6 +405,10 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
   Future<void> _writeQidi() async {
     final qidi = _record.qidiData;
     if (qidi == null) {
+      return;
+    }
+    if (!context.read<AppState>().canWriteQidi(qidi)) {
+      _message('Включите «Старые метки QIDI» в настройках.');
       return;
     }
     if (!context.read<NfcService>().isAvailable) {

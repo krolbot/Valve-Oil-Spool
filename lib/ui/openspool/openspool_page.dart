@@ -179,7 +179,7 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
           title: profile == OpenSpoolProfile.u1
               ? 'Чтение Snapmaker U1'
               : 'Чтение OpenSpool',
-          subtitle: 'NTAG215 или NTAG216. NTAG213 не поддерживается.',
+          subtitle: 'Нажмите «Прочитать метку», затем приложите NTAG215 или NTAG216 к телефону. NTAG213 не поддерживается.',
         ),
         if (!available) ...[
           const SizedBox(height: 12),
@@ -199,15 +199,9 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
           label: LText(_busy ? 'Читаю…' : 'Прочитать метку'),
         ),
         const SizedBox(height: 16),
-        if (readError != null) ...[
-          _ErrorCard(message: readError),
-          const SizedBox(height: 12),
-          const _HintCard(
-            text:
-                'Приложите NTAG215/216 с OpenSpool-записью к телефону '
-                'и нажмите «Прочитать метку».',
-          ),
-        ] else if (_readData != null)
+        if (readError != null)
+          _ErrorCard(message: readError)
+        else if (_readData != null)
           _ReadResultCard(
             data: _readData!,
             profile: profile,
@@ -221,12 +215,6 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
             showSend: profile == OpenSpoolProfile.u1,
             sendEnabled: !snapmakerBlocked,
             sendHint: snapmakerBlocked ? snapmakerHint : null,
-          )
-        else
-          const _HintCard(
-            text:
-                'Приложите NTAG215/216 с OpenSpool-записью к телефону '
-                'и нажмите «Прочитать метку».',
           ),
       ],
     );
@@ -349,7 +337,7 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
             isExpanded: true,
             initialValue: _subtype,
             decoration: const InputDecoration(
-              label: LText('Подтип (subtype)'),
+              label: LText('Подтип'),
               border: OutlineInputBorder(),
             ),
             items:
@@ -789,7 +777,7 @@ class _ColorField extends StatelessWidget {
       readOnly: true,
       onTap: onTap,
       decoration: InputDecoration(
-        label: const LText('Цвет (color_hex)'),
+        label: const LText('Цвет'),
         hintText: '#RRGGBB',
         border: const OutlineInputBorder(),
         suffixIcon: Padding(

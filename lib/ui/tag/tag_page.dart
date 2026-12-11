@@ -25,51 +25,52 @@ class TagPage extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SegmentedButton<_TagSelection>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: _TagSelection.qidi, label: LText('QIDI')),
-                ButtonSegment(
-                  value: _TagSelection.openspool,
-                  label: LText('OpenSpool'),
-                ),
-                ButtonSegment(
-                  value: _TagSelection.snapmakerU1,
-                  label: LText('Snapmaker U1'),
-                ),
-              ],
-              selected: {selection},
-              onSelectionChanged: (value) {
-                final state = context.read<AppState>();
-                switch (value.first) {
-                  case _TagSelection.qidi:
-                    state.mode = TagMode.qidi;
-                    break;
-                  case _TagSelection.openspool:
-                    state.mode = TagMode.openspool;
-                    state.openspoolProfile = OpenSpoolProfile.standard;
-                    if (state.openspoolTier == OpenSpoolTier.all) {
-                      state.openspoolTier = OpenSpoolTier.standard;
-                    }
-                    break;
-                  case _TagSelection.snapmakerU1:
-                    state.mode = TagMode.openspool;
-                    state.openspoolProfile = OpenSpoolProfile.u1;
-                    if (state.openspoolTier == OpenSpoolTier.basic) {
-                      state.openspoolTier = OpenSpoolTier.standard;
-                    }
-                    break;
-                }
-              },
-            ),
+          child: DropdownButtonFormField<_TagSelection>(
+            key: ValueKey(selection),
+            initialValue: selection,
+            isExpanded: true,
+            decoration: const InputDecoration(label: LText('Формат метки')),
+            items: const [
+              DropdownMenuItem(
+                value: _TagSelection.qidi,
+                child: LText('Valve Oil'),
+              ),
+              DropdownMenuItem(
+                value: _TagSelection.openspool,
+                child: LText('OpenSpool'),
+              ),
+              DropdownMenuItem(
+                value: _TagSelection.snapmakerU1,
+                child: LText('Snapmaker U1'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              final state = context.read<AppState>();
+              switch (value) {
+                case _TagSelection.qidi:
+                  state.mode = TagMode.qidi;
+                case _TagSelection.openspool:
+                  state.mode = TagMode.openspool;
+                  state.openspoolProfile = OpenSpoolProfile.standard;
+                  if (state.openspoolTier == OpenSpoolTier.all) {
+                    state.openspoolTier = OpenSpoolTier.standard;
+                  }
+                case _TagSelection.snapmakerU1:
+                  state.mode = TagMode.openspool;
+                  state.openspoolProfile = OpenSpoolProfile.u1;
+                  if (state.openspoolTier == OpenSpoolTier.basic) {
+                    state.openspoolTier = OpenSpoolTier.standard;
+                  }
+              }
+            },
           ),
         ),
         Expanded(
-          child: appState.mode == TagMode.qidi
-              ? const QidiPage()
-              : const OpenSpoolPage(),
+          child: IndexedStack(
+            index: appState.mode == TagMode.qidi ? 0 : 1,
+            children: const [QidiPage(), OpenSpoolPage()],
+          ),
         ),
       ],
     );

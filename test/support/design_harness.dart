@@ -130,8 +130,14 @@ class FixtureStatus extends SnapmakerStatusService {
   @override
   bool get isBlocked => fail;
   @override
-  Future<bool> check({required String host, required int port}) async =>
-      gate != null ? gate!.future : !fail;
+  Future<bool> check({required String host, required int port}) async {
+    checkedHost = host;
+    checkedPort = port;
+    return gate != null ? gate!.future : !fail;
+  }
+
+  String? checkedHost;
+  int? checkedPort;
 }
 
 class FixturePrinter extends SnapmakerService {
@@ -366,8 +372,8 @@ void mockPackageInfo() {
         (call) async => {
           'appName': 'VO Spool',
           'packageName': 'io.github.krolbot.vospool',
-          'version': '0.3.0',
-          'buildNumber': '6',
+          'version': '0.3.1',
+          'buildNumber': '7',
           'buildSignature': '',
         },
       );

@@ -81,7 +81,7 @@ class _RecordsPageState extends State<RecordsPage> {
                           subtitle: LText(switch (record.type) {
                             TagRecordType.qidi =>
                               record.qidiData?.isValveOil == true
-                                  ? 'QIDI · Valve Oil'
+                                  ? 'Valve Oil'
                                   : 'QIDI legacy',
                             TagRecordType.openspool =>
                               record.openspoolProfile == OpenSpoolProfile.u1
