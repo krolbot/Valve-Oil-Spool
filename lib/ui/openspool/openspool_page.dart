@@ -896,7 +896,10 @@ class _ReadResultCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            LText('Прочитано', style: Theme.of(context).textTheme.titleMedium),
+            LText(
+              'Данные метки',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 12),
             _InfoRow(label: 'Метка', value: data.ntagType.label),
             _InfoRow(label: 'Бренд', value: data.brand ?? '—'),

@@ -23,9 +23,7 @@ class NfcSpoolApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => RecordRepository()..ensureLoaded(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => SnapmakerSettingsStore()..ensureLoaded(),
-        ),
+        ChangeNotifierProvider(create: (_) => SnapmakerSettingsStore()),
         ChangeNotifierProvider(create: (_) => SnapmakerStatusService()),
       ],
       child: MaterialApp(

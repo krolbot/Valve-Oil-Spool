@@ -40,6 +40,33 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
   }
 
+  testWidgets(
+    'detected tag keeps a non-cancellable modal until work completes',
+    (tester) async {
+      final service = NfcService();
+      final complete = Completer<void>();
+      late NfcOperation operation;
+      final request = service.runExclusive((op) async {
+        operation = op;
+        await complete.future;
+      });
+      await show(tester, service);
+      operation.tagDetected();
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.byType(TextButton), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(operation.isCancelled, isFalse);
+      complete.complete();
+      await request;
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      service.dispose();
+    },
+  );
+
   testWidgets('explicit cancel closes NFC waiting dialog', (tester) async {
     final (service, request, poll) = await startWaiting();
     await show(tester, service);

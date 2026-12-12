@@ -4,7 +4,7 @@ import '../../core/nfc/nfc_service.dart';
 import '../widgets/l_text.dart';
 
 Future<void> showNfcWaitDialog(BuildContext context, NfcService nfc) {
-  if (!nfc.isWaiting) return Future.value();
+  if (!nfc.isBusy) return Future.value();
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -27,24 +27,27 @@ class _NfcWaitDialogState extends State<_NfcWaitDialog> {
   @override
   void initState() {
     super.initState();
-    widget.nfc.addListener(_closeWhenDetected);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _closeWhenDetected());
+    widget.nfc.addListener(_updateOperation);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateOperation());
   }
 
   @override
   void dispose() {
-    widget.nfc.removeListener(_closeWhenDetected);
+    widget.nfc.removeListener(_updateOperation);
     super.dispose();
   }
 
-  void _closeWhenDetected() {
-    if (!_closing && !widget.nfc.isWaiting && mounted) {
+  void _updateOperation() {
+    if (!_closing && !widget.nfc.isBusy && mounted) {
       _closing = true;
       Navigator.of(context).pop();
+    } else if (mounted && !_closing) {
+      setState(() {});
     }
   }
 
   Future<void> _cancel() async {
+    if (!widget.nfc.isWaiting || _closing) return;
     _closing = true;
     Navigator.of(context).pop();
     await widget.nfc.cancelWaiting();
@@ -57,9 +60,18 @@ class _NfcWaitDialogState extends State<_NfcWaitDialog> {
       if (!didPop) _cancel();
     },
     child: AlertDialog(
-      title: const LText('Ожидание NFC-метки'),
-      content: const LText('Приложите метку к телефону или отмените ожидание.'),
-      actions: [TextButton(onPressed: _cancel, child: const LText('Отмена'))],
+      title: LText(
+        widget.nfc.isWaiting ? 'Ожидание NFC-метки' : 'Работа с меткой',
+      ),
+      content: LText(
+        widget.nfc.isWaiting
+            ? 'Приложите метку к телефону или отмените ожидание.'
+            : 'Не убирайте метку до завершения операции.',
+      ),
+      actions: [
+        if (widget.nfc.isWaiting)
+          TextButton(onPressed: _cancel, child: const LText('Отмена')),
+      ],
     ),
   );
 }

@@ -1,0 +1,3 @@
+- [x] 1. Separate setup, inventory and printer presentation; reconcile request/error state and localized copy.
+- [x] 2. Exercise state transitions and inspect rendered narrow RU/EN screens; preserve existing NFC and credential checks.
+- [ ] 3. Publish verified source and document the verification boundary.
