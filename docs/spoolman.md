@@ -49,6 +49,12 @@ To let Valve Oil remember the spool by its NFC identity, let the **Box read the 
 
 The status card distinguishes **Spoolman connectivity**, **saved slot assignments**, **loaded slot**, **Moonraker's active accounting spool**, and **pending consumption reports**. Assignment is not proof of actual filament consumption. Use Refresh to obtain current state.
 
+## Find a spool by its NFC tag
+
+After connecting, choose **Find by tag** and hold a linked tag against the phone. VO Spool reads only its hardware UID and queries `GET /v1/spool?tag=<uid>&allow_archived=true` through the same Moonraker proxy. A match opens the existing spool detail, independently of the current text filter or page. Archived spools can be found but remain protected from new printer assignments.
+
+An unknown UID, or a UID linked only to a filament, reports that no spool is linked. Cancel or Back stops waiting without a lookup. Finding a spool does not rewrite the tag, change its links, assign a printer slot or broadcast a scan to other browsers.
+
 ## Link a physical NFC UID in Spoolman
 
 Choose **Link NFC tag**, hold the physical tag against the phone, and confirm the displayed UID and spool. This reads only the NFC UID, closes the NFC session and calls `POST /v1/spool/{id}/tag`; it does not rewrite tag contents or use a fabricated UID from a `.bin` file. NFC operations share the existing exclusive lock and support cancellation. A 409 conflict is shown without taking the tag away from another spool. Older servers without this endpoint report an unsupported/missing operation. The exact spool is read back to verify the link.

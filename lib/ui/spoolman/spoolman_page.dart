@@ -34,6 +34,7 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
   String _query = '';
   bool _archived = false;
   bool _loading = false;
+  bool _findingTag = false;
   String? _error;
   int _offset = 0;
   int? _selectedId;
@@ -184,7 +185,7 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
         _ConnectionCard(
           initialUrl: app.moonrakerUrl,
           initialKey: _storedKey,
-          ready: _restored,
+          ready: _restored && !_findingTag,
           onConnect: _connect,
         ),
         const SizedBox(height: 12),
@@ -195,6 +196,26 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
             child: Center(child: CircularProgressIndicator()),
           ),
         if (_page != null) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed:
+                  _loading ||
+                      _findingTag ||
+                      !context.watch<NfcService>().isAvailable ||
+                      context.watch<NfcService>().isBusy
+                  ? null
+                  : _findByTag,
+              icon: _findingTag
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.nfc),
+              label: const LText('Найти по метке'),
+            ),
+          ),
+          const SizedBox(height: 12),
           if (_printer != null) _StatusCard(state: _printer),
           const SizedBox(height: 12),
           TextField(
@@ -301,6 +322,45 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
         onTap: () => _openSpool(spool),
       ),
     );
+  }
+
+  Future<void> _findByTag() async {
+    final client = _client;
+    if (client == null || _findingTag) return;
+    setState(() {
+      _findingTag = true;
+      _error = null;
+    });
+    try {
+      final uid = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const ReadUidDialog(),
+      );
+      if (uid == null || !mounted || !identical(client, _client)) return;
+      final matches = await client.spools(
+        tag: uid,
+        includeArchived: true,
+        limit: 2,
+      );
+      if (!mounted || !identical(client, _client)) return;
+      if (matches.items.isEmpty) {
+        setState(() => _error = 'К этой метке не привязана катушка.');
+        return;
+      }
+      final id = matches.items.first['id'];
+      if (matches.items.length != 1 || id is! int || id <= 0) {
+        throw SpoolmanException('Spoolman вернул некорректный список катушек.');
+      }
+      setState(() => _findingTag = false);
+      await _openSpool(matches.items.single);
+    } on SpoolmanException catch (error) {
+      if (mounted && identical(client, _client)) {
+        setState(() => _error = error.message);
+      }
+    } finally {
+      if (mounted) setState(() => _findingTag = false);
+    }
   }
 
   Future<void> _openSpool(Map<String, dynamic> summary) async {
@@ -808,6 +868,7 @@ class _SpoolDetailState extends State<_SpoolDetail> {
   Future<void> _linkUid(BuildContext context) => _run(() async {
     final uid = await showDialog<String>(
       context: context,
+      barrierDismissible: false,
       builder: (_) => const ReadUidDialog(),
     );
     if (uid == null || !context.mounted) return;

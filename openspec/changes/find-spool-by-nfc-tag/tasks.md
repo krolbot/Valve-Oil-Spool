@@ -1,0 +1,3 @@
+- [x] 1. Add UID-filtered inventory lookup and localized NFC-to-detail action using existing owners.
+- [x] 2. Verify query/no-match/error/cancel/archive behavior with regression tests and analysis.
+- [x] 3. Publish verified source and document the new flow and verification boundary.
