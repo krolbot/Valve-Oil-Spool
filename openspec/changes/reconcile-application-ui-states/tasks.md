@@ -1,4 +1,4 @@
 - [x] 1. Inventory all reachable screens/overlays and inspect state owners; record concrete findings and verification matrix.
 - [x] 2. Fix reproduced state/interaction defects across NFC, tag forms, records, settings and shared navigation; integrate the Spoolman companion change.
 - [x] 3. Exercise affected and adjacent journeys, inspect RU/EN renders and run full available regression checks.
-- [ ] 4. Publish verified changes and summarize exact completion and hardware boundaries.
+- [x] 4. Publish verified changes and summarize exact completion and hardware boundaries.

@@ -52,6 +52,10 @@ Execution locus: Linux development host, repository working tree based on `e1ed1
 - Focused review of the eight new setup/inventory/error captures found no overflowed actions or mixed-language states. A reported single-line URL truncation is the standard horizontally scrollable text field, not data truncation or a disabled edit control; it was not treated as a blocker.
 - Existing release signing, credentials, tag wire formats, legacy records and printer safety checks remain unchanged.
 
+## Source publication
+
+Implementation commit `76cd2c8f787e97b33ecb3652b79bf90d7ada3ca7` was fast-forward pushed to `origin/main`; an exact remote-ref read returned the same SHA. This publishes source, not a new installed APK.
+
 ## Hardware boundary
 
 No physical NFC tag was used. No new device, native file-picker, physical printer mutation or signed-APK acceptance is claimed by this change. Those boundaries cannot be substituted with mocked transports or historical acceptance of another release. Phone input was not attempted while a conflicting automation session was known to own the device.
