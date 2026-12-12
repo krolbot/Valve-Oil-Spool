@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../core/nfc/nfc_service.dart';
 import '../core/nfc/nfc_tag_transport.dart';
 import '../data/openspool/openspool_data.dart';
 import '../data/openspool/openspool_ndef_codec.dart';
@@ -100,7 +101,7 @@ class OpenSpoolTagService {
     }
   }
 
-  Future<OpenSpoolTagData> read() {
+  Future<OpenSpoolTagData> read([NfcOperation? operation]) {
     return _withTag((info) async {
       _requireNtag(info);
       final layout = await _detectLayout();
@@ -110,13 +111,14 @@ class OpenSpoolTagService {
       return data
           .withNtagType(layout.type)
           .withUid(Uint8List.fromList(header.sublist(0, 7)));
-    });
+    }, operation: operation);
   }
 
   Future<OpenSpoolWriteResult> write(
     OpenSpoolTagData data, {
     OpenSpoolProfile profile = OpenSpoolProfile.standard,
     OpenSpoolTier tier = OpenSpoolTier.standard,
+    NfcOperation? operation,
   }) {
     return _withTag((info) async {
       _requireNtag(info);
@@ -165,7 +167,7 @@ class OpenSpoolTagService {
         );
       }
       return OpenSpoolWriteResult(data: payload, ntagType: layout.type);
-    });
+    }, operation: operation);
   }
 
   void _requireNtag(NfcTagInfo info) {
@@ -176,23 +178,45 @@ class OpenSpoolTagService {
     }
   }
 
-  Future<T> _withTag<T>(Future<T> Function(NfcTagInfo info) action) async {
+  Future<T> _withTag<T>(
+    Future<T> Function(NfcTagInfo info) action, {
+    NfcOperation? operation,
+  }) async {
     try {
-      final info = await transport.open();
-      try {
-        return await action(info);
-      } finally {
-        await transport.close();
-      }
+      operation?.onWaitingCancel(transport.close);
+      final info = await _open(operation);
+      operation?.throwIfCancelled();
+      operation?.tagDetected();
+      return await action(info);
+    } on NfcWaitCancelledException {
+      rethrow;
+    } on NfcTagException {
+      rethrow;
     } on OpenSpoolTagException {
       rethrow;
     } catch (error) {
+      if (operation?.isCancelled == true) {
+        throw NfcWaitCancelledException();
+      }
       throw OpenSpoolTagException(
         'Не удалось прочитать или записать OpenSpool-метку. '
         'Проверьте, что это NTAG215/216, и держите метку у телефона. '
         'Ошибка: $error',
       );
+    } finally {
+      await transport.close();
     }
+  }
+
+  Future<NfcTagInfo> _open(NfcOperation? operation) {
+    final open = transport.open();
+    if (operation == null) return open;
+    return Future.any([
+      open,
+      operation.cancelled.then<NfcTagInfo>(
+        (_) => throw NfcWaitCancelledException(),
+      ),
+    ]);
   }
 
   static String _hex(List<int> bytes) {

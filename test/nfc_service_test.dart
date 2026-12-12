@@ -60,7 +60,7 @@ void main() {
     final started = Completer<void>();
     final release = Completer<void>();
 
-    final first = service.runExclusive(() async {
+    final first = service.runExclusive((_) async {
       started.complete();
       await release.future;
       return 1;
@@ -70,7 +70,7 @@ void main() {
     expect(service.isBusy, isTrue);
 
     await expectLater(
-      service.runExclusive(() async => 2),
+      service.runExclusive((_) async => 2),
       throwsA(isA<NfcBusyException>()),
     );
 
@@ -85,13 +85,76 @@ void main() {
     final service = NfcService(probe: () async => NFCAvailability.available);
 
     await expectLater(
-      service.runExclusive<void>(() async => throw Exception('write failed')),
+      service.runExclusive<void>((_) async => throw Exception('write failed')),
       throwsA(isA<Exception>()),
     );
 
     expect(service.isBusy, isFalse);
-    expect(await service.runExclusive(() async => 3), 3);
+    expect(await service.runExclusive((_) async => 3), 3);
 
     service.dispose();
   });
+
+  test(
+    'cancelled wait fences late polling and keeps the lock through cleanup',
+    () async {
+      final service = NfcService(probe: () async => NFCAvailability.available);
+      final poll = Completer<void>();
+      final close = Completer<void>();
+      var closeCalls = 0;
+      var published = false;
+
+      final request = service.runExclusive((operation) async {
+        operation.onWaitingCancel(() async {
+          closeCalls++;
+          await close.future;
+        });
+        await poll.future;
+        operation.throwIfCancelled();
+        published = true;
+      });
+
+      final cancel = service.cancelWaiting();
+      expect(service.isWaiting, isFalse);
+      expect(service.isBusy, isTrue);
+      await expectLater(
+        service.runExclusive((_) async {}),
+        throwsA(isA<NfcBusyException>()),
+      );
+
+      close.complete();
+      await cancel;
+      poll.complete();
+      await expectLater(request, throwsA(isA<NfcWaitCancelledException>()));
+      expect(closeCalls, 1);
+      expect(published, isFalse);
+      expect(service.isBusy, isFalse);
+      await service.runExclusive((_) async {});
+
+      service.dispose();
+    },
+  );
+
+  test(
+    'wait cancellation cannot interrupt work after a tag is detected',
+    () async {
+      final service = NfcService(probe: () async => NFCAvailability.available);
+      final write = Completer<void>();
+      var writes = 0;
+
+      final request = service.runExclusive((operation) async {
+        operation.tagDetected();
+        await write.future;
+        writes++;
+      });
+
+      await service.cancelWaiting();
+      expect(service.isBusy, isTrue);
+      write.complete();
+      await request;
+      expect(writes, 1);
+
+      service.dispose();
+    },
+  );
 }

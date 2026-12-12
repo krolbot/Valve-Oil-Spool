@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -24,6 +25,7 @@ import '../../services/openspool_tag_service.dart';
 import '../../services/qidi_tag_service.dart';
 import '../../services/snapmaker_status_service.dart';
 import '../snapmaker/snapmaker_send_dialog.dart';
+import '../nfc/nfc_wait_dialog.dart';
 import '../widgets/vo_design.dart';
 import 'record_swatch.dart';
 
@@ -419,12 +421,17 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
 
     setState(() => _busy = true);
     try {
-      await nfc.runExclusive(
-        () => QidiTagService(FlutterNfcTagTransport()).write(qidi),
+      final request = nfc.runExclusive(
+        (operation) =>
+            QidiTagService(FlutterNfcTagTransport()).write(qidi, operation),
       );
+      unawaited(showNfcWaitDialog(context, nfc));
+      await request;
       if (mounted) {
         _message('Метка записана и проверена');
       }
+    } on NfcWaitCancelledException {
+      // Waiting was cancelled before a tag was detected.
     } catch (e) {
       if (mounted) {
         _message(e.toString());
@@ -482,13 +489,16 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     setState(() => _busy = true);
     try {
       final profile = _record.openspoolProfile ?? OpenSpoolProfile.standard;
-      final result = await nfc.runExclusive(
-        () => OpenSpoolTagService(FlutterNfcTagTransport()).write(
+      final request = nfc.runExclusive(
+        (operation) => OpenSpoolTagService(FlutterNfcTagTransport()).write(
           os,
           profile: profile,
           tier: _record.openspoolTier ?? OpenSpoolTier.standard,
+          operation: operation,
         ),
       );
+      unawaited(showNfcWaitDialog(context, nfc));
+      final result = await request;
       if (!mounted) {
         return;
       }
@@ -509,6 +519,8 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
             ? 'Snapmaker-метка записана и проверена (${result.ntagType.label})'
             : 'OpenSpool-метка записана и проверена (${result.ntagType.label})',
       );
+    } on NfcWaitCancelledException {
+      // Waiting was cancelled before a tag was detected.
     } catch (e) {
       if (mounted) {
         _message(e.toString());

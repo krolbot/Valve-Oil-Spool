@@ -98,6 +98,9 @@ class AppTranslations {
     "Название должно занимать 1–28 байт UTF-8":
         "Name must use 1–28 UTF-8 bytes",
     "Переместить цвет вверх": "Move color up",
+    "Цвета (до 4)": "Colors (up to 4)",
+    "Добавить цвет": "Add color",
+    "Удалить цвет": "Remove color",
     "Добавлено": "Added",
     "Данные изменились на сервере. Обновите катушку перед редактированием.":
         "Data changed on the server. Refresh before editing.",
@@ -202,7 +205,13 @@ class AppTranslations {
     "Не удалось сохранить подключение.": "Could not save the connection.",
     "Не удалось прочитать сохранённый ключ. Подключитесь заново.":
         "Could not read the saved key. Reconnect.",
-    "Приложите метку к телефону": "Hold the tag against your phone",
+    'Приложите метку к телефону': 'Hold the tag against your phone',
+    'Ожидание NFC-метки': 'Waiting for an NFC tag',
+    'Приложите метку к телефону или отмените ожидание.':
+        'Hold the tag against your phone or cancel.',
+    'Не удалось обнаружить NFC-метку. Приложите её к телефону и повторите.':
+        'No NFC tag was detected. Hold it against your phone and try again.',
+    'Ожидание NFC-метки отменено.': 'NFC tag wait cancelled.',
     "Считывается только UID. Данные метки не изменяются.":
         "Only the UID is read. Tag contents are unchanged.",
     "Не удалось прочитать UID. Приложите метку ещё раз.":

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../core/nfc/nfc_service.dart';
 import '../core/nfc/nfc_tag_transport.dart';
 import '../data/qidi/qidi_data.dart';
 
@@ -17,7 +18,7 @@ class QidiTagService {
 
   final NfcTagTransport transport;
 
-  Future<QidiTagData> read() {
+  Future<QidiTagData> read([NfcOperation? operation]) {
     return _withTag((info) async {
       _requireClassic(info);
       final blocks = await _readArea();
@@ -26,10 +27,10 @@ class QidiTagService {
         nameField: Uint8List.fromList([...blocks[1], ...blocks[2]]),
         uid: info.uid.isEmpty ? null : info.uid,
       );
-    });
+    }, operation: operation);
   }
 
-  Future<void> write(QidiTagData data) {
+  Future<void> write(QidiTagData data, [NfcOperation? operation]) {
     final expected = data.toBlocks();
     return _withTag((info) async {
       _requireClassic(info);
@@ -52,7 +53,7 @@ class QidiTagService {
           throw QidiTagException('Проверка после записи не совпала.');
         }
       }
-    });
+    }, operation: operation);
   }
 
   Future<List<Uint8List>> _readArea() async {
@@ -95,23 +96,45 @@ class QidiTagService {
     }
   }
 
-  Future<T> _withTag<T>(Future<T> Function(NfcTagInfo info) action) async {
+  Future<T> _withTag<T>(
+    Future<T> Function(NfcTagInfo info) action, {
+    NfcOperation? operation,
+  }) async {
     try {
-      final info = await transport.open();
-      try {
-        return await action(info);
-      } finally {
-        await transport.close();
-      }
+      operation?.onWaitingCancel(transport.close);
+      final info = await _open(operation);
+      operation?.throwIfCancelled();
+      operation?.tagDetected();
+      return await action(info);
+    } on NfcWaitCancelledException {
+      rethrow;
+    } on NfcTagException {
+      rethrow;
     } on QidiTagException {
       rethrow;
     } catch (error) {
+      if (operation?.isCancelled == true) {
+        throw NfcWaitCancelledException();
+      }
       throw QidiTagException(
         'Не удалось прочитать или записать QIDI-метку. '
         'Проверьте, что это MIFARE Classic 1K, и держите метку у телефона. '
         'Ошибка: $error',
       );
+    } finally {
+      await transport.close();
     }
+  }
+
+  Future<NfcTagInfo> _open(NfcOperation? operation) {
+    final open = transport.open();
+    if (operation == null) return open;
+    return Future.any([
+      open,
+      operation.cancelled.then<NfcTagInfo>(
+        (_) => throw NfcWaitCancelledException(),
+      ),
+    ]);
   }
 
   bool _blockMatches(Uint8List actual, Uint8List expected) {

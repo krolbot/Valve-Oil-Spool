@@ -78,6 +78,18 @@ void main() {
       'Write Valve Oil tag',
     );
     expect(
+      AppTranslations.translate(AppLanguage.en, 'Цвета (до 4)'),
+      'Colors (up to 4)',
+    );
+    expect(
+      AppTranslations.translate(AppLanguage.en, 'Добавить цвет'),
+      'Add color',
+    );
+    expect(
+      AppTranslations.translate(AppLanguage.en, 'Удалить цвет'),
+      'Remove color',
+    );
+    expect(
       AppTranslations.translate(
         AppLanguage.en,
         'Valve Oil: 202 материалов · 9 брендов.',
