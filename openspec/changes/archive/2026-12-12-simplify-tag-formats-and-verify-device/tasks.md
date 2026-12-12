@@ -13,7 +13,7 @@
 ## 3. Combined acceptance and delivery
 
 - [x] 3.1 Run final Flutter analysis/tests and strict OpenSpec validation against the combined candidate; reconcile all named designer findings and record results.
-- [ ] 3.2 Publish source, build the signed maintenance APK through existing GitHub workflow, verify package/version/signer/checksum, install via ADB and exercise restart/settings/tag/connection/navigation flows; have designer inspect final actual screenshots.
+- [x] 3.2 Publish source, build the signed maintenance APK through existing GitHub workflow, verify package/version/signer/checksum, install via ADB and exercise restart/settings/tag/connection/navigation flows; have designer inspect final actual screenshots.
 
 ## Workflow follow-up
 
