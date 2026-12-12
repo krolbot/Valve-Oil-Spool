@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -16,12 +16,13 @@ http.Response result(Object value) =>
     http.Response(jsonEncode({'result': value}), 200);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadDesignFonts);
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   for (final language in AppLanguage.values) {
     testWidgets(
       'inventory states and connection cancellation in ${language.name}',
       (tester) async {
-        await loadDesignFonts();
         final h = DesignHarness(
           tester,
           language: language,

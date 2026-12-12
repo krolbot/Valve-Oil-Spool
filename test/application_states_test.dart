@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -40,6 +40,8 @@ class FailedRecords extends RecordRepository {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadDesignFonts);
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('startup waits for preferences before exposing any navigation', (
     tester,
@@ -93,7 +95,6 @@ void main() {
     testWidgets('settings load failure is recoverable in ${language.name}', (
       tester,
     ) async {
-      await loadDesignFonts();
       final h = DesignHarness(
         tester,
         language: language,

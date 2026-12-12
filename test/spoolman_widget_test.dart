@@ -6,12 +6,13 @@ import 'package:nfc_spool/ui/spoolman/spoolman_page.dart';
 import 'support/design_harness.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadDesignFonts);
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   for (final language in AppLanguage.values) {
     testWidgets(
       'Spoolman connection screen fits narrow large text in ${language.name}',
       (tester) async {
-        await loadDesignFonts();
         final harness = DesignHarness(
           tester,
           language: language,
