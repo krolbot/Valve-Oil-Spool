@@ -71,6 +71,7 @@ class SpoolmanClient {
 
   Future<SpoolmanInventoryPage> spools({
     String search = '',
+    String? tag,
     bool includeArchived = false,
     int limit = 30,
     int offset = 0,
@@ -82,6 +83,10 @@ class SpoolmanClient {
       'sort': 'id:desc',
     };
     if (search.trim().isNotEmpty) query['filament.name'] = search.trim();
+    if (tag != null) {
+      _validateTagUid(tag);
+      query['tag'] = tag.toUpperCase();
+    }
     final result = await _proxy('GET', '/v1/spool', query: query);
     final items = result.response;
     if (items is! List) {
@@ -173,9 +178,7 @@ class SpoolmanClient {
     String uid, {
     String? format,
   }) async {
-    if (!RegExp(r'^(?:[0-9A-Fa-f]{2}){4,10}$').hasMatch(uid)) {
-      throw ArgumentError('The NFC UID must be hexadecimal.');
-    }
+    _validateTagUid(uid);
     await _proxy(
       'POST',
       '/v1/spool/$spoolId/tag',
@@ -191,6 +194,12 @@ class SpoolmanClient {
       throw SpoolmanException('Spoolman не подтвердил привязку метки.');
     }
     return verified;
+  }
+
+  static void _validateTagUid(String uid) {
+    if (!RegExp(r'^(?:[0-9A-Fa-f]{2}){4,10}$').hasMatch(uid)) {
+      throw ArgumentError('The NFC UID must be hexadecimal.');
+    }
   }
 
   Future<PrinterSpoolmanState> printerState() async {

@@ -207,6 +207,8 @@ class AppTranslations {
         "Could not read the saved key. Reconnect.",
     'Приложите метку к телефону': 'Hold the tag against your phone',
     'Ожидание NFC-метки': 'Waiting for an NFC tag',
+    'Найти по метке': 'Find by tag',
+    'К этой метке не привязана катушка.': 'No spool is linked to this tag.',
     'Приложите метку к телефону или отмените ожидание.':
         'Hold the tag against your phone or cancel.',
     'Не удалось обнаружить NFC-метку. Приложите её к телефону и повторите.':
