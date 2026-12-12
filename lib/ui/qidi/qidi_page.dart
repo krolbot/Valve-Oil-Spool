@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ import '../../data/qidi/qidi_lists_store.dart';
 import '../../data/records/record_repository.dart';
 import '../../l10n/app_translations.dart';
 import '../../services/qidi_tag_service.dart';
+import '../nfc/nfc_wait_dialog.dart';
 
 class QidiPage extends StatefulWidget {
   const QidiPage({this.transport, this.initialWrite = false, super.key});
@@ -427,7 +429,7 @@ class _QidiPageState extends State<QidiPage> {
                   ),
                 if (colors.length > 1)
                   IconButton(
-                    tooltip: 'Удалить цвет',
+                    tooltip: context.tr('Удалить цвет'),
                     onPressed: _busy
                         ? null
                         : () => context.read<AppState>().qidiValveOilColors = [
@@ -513,15 +515,20 @@ class _QidiPageState extends State<QidiPage> {
     });
 
     try {
-      final data = await nfc.runExclusive(
-        () =>
-            QidiTagService(widget.transport ?? FlutterNfcTagTransport()).read(),
+      final request = nfc.runExclusive(
+        (operation) =>
+            QidiTagService(widget.transport ?? FlutterNfcTagTransport())
+                .read(operation),
       );
+      unawaited(showNfcWaitDialog(context, nfc));
+      final data = await request;
       if (!mounted) {
         return;
       }
       setState(() => _readData = data);
       _showMessage('Метка прочитана');
+    } on NfcWaitCancelledException {
+      // Waiting was cancelled before a tag was detected.
     } catch (e) {
       if (mounted) {
         setState(() => _readError = e.toString());
@@ -552,16 +559,20 @@ class _QidiPageState extends State<QidiPage> {
     });
 
     try {
-      await nfc.runExclusive(
-        () =>
+      final request = nfc.runExclusive(
+        (operation) =>
             QidiTagService(widget.transport ?? FlutterNfcTagTransport())
-                .write(data),
+                .write(data, operation),
       );
+      unawaited(showNfcWaitDialog(context, nfc));
+      await request;
       if (!mounted) {
         return;
       }
       setState(() => _readData = data);
       _showMessage('Метка записана и проверена');
+    } on NfcWaitCancelledException {
+      // Waiting was cancelled before a tag was detected.
     } catch (e) {
       if (mounted) {
         setState(() => _writeError = e.toString());

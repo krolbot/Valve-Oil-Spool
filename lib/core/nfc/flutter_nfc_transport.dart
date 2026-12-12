@@ -1,23 +1,18 @@
-import 'dart:typed_data';
-
+import 'package:flutter/services.dart';
 import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 
 import 'nfc_tag_transport.dart';
 
 class FlutterNfcTagTransport implements NfcTagTransport {
   bool _open = false;
+  Future<void>? _closing;
 
   @override
   Future<NfcTagInfo> open({
     Duration timeout = const Duration(seconds: 20),
   }) async {
     _open = true;
-    final tag = await FlutterNfcKit.poll(
-      timeout: timeout,
-      androidCheckNDEF: false,
-      readIso14443B: false,
-      readIso15693: false,
-    );
+    final tag = await _poll(timeout);
     return NfcTagInfo(
       kind: switch (tag.type) {
         NFCTagType.mifare_classic => NfcTagKind.mifareClassic,
@@ -30,16 +25,40 @@ class FlutterNfcTagTransport implements NfcTagTransport {
     );
   }
 
-  @override
-  Future<void> close() async {
-    if (!_open) {
-      return;
+  Future<NFCTag> _poll(Duration timeout) async {
+    try {
+      return await FlutterNfcKit.poll(
+        timeout: timeout,
+        androidCheckNDEF: false,
+        readIso14443B: false,
+        readIso15693: false,
+      );
+    } on PlatformException catch (error) {
+      if (error.code == '408') {
+        throw NfcTagException(
+          'Не удалось обнаружить NFC-метку. Приложите её к телефону и повторите.',
+        );
+      }
+      rethrow;
     }
+  }
+
+  @override
+  Future<void> close() {
+    final closing = _closing;
+    if (closing != null) return closing;
+    if (!_open) return Future.value();
     _open = false;
+    return _closing = _finish();
+  }
+
+  Future<void> _finish() async {
     try {
       await FlutterNfcKit.finish();
     } catch (_) {
       // The tag can already be gone; closing is best-effort.
+    } finally {
+      _closing = null;
     }
   }
 

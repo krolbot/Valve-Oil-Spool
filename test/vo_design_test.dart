@@ -93,7 +93,7 @@ void main() {
         await refresh;
         h.manifest.addAll(pending.manifest);
         final checking = Completer<void>();
-        final operation = h.nfc.runExclusive(() => checking.future);
+        final operation = h.nfc.runExclusive((_) => checking.future);
         await h.show(const NfcPage());
         await h.capture('nfc-busy');
         checking.complete();
@@ -353,7 +353,7 @@ void main() {
         await tester.ensureVisible(save);
         expect(tester.widget<OutlinedButton>(save).onPressed, isNotNull);
         final gate = Completer<void>();
-        final op = h.nfc.runExclusive(() => gate.future);
+        final op = h.nfc.runExclusive((_) => gate.future);
         await tester.pump();
         expect(tester.widget<FilledButton>(write).onPressed, isNull);
         gate.complete();

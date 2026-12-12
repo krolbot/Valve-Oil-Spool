@@ -196,7 +196,8 @@ class RecordRepository extends ChangeNotifier {
       final brand = data.filamentId == null
           ? 'Valve Oil'
           : qidiValveOilById(data.filamentId!)?.brand ?? 'Valve Oil';
-      return '$brand ${data.displayMaterial()}';
+      final material = data.displayMaterial();
+      return material.startsWith('$brand ') ? material : '$brand $material';
     }
     final material = qidiMaterialById(data.materialId, model);
     final color = qidiColorById(data.colorId);

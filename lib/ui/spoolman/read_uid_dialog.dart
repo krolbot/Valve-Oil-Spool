@@ -30,10 +30,20 @@ class _ReadUidDialogState extends State<ReadUidDialog> {
   Future<void> _read() async {
     if (!mounted) return;
     try {
-      final uid = await context.read<NfcService>().runExclusive(() async {
+      final nfc = context.read<NfcService>();
+      final uid = await nfc.runExclusive((operation) async {
         _ownsSession = true;
         try {
-          final tag = await _transport.open();
+          operation.onWaitingCancel(_transport.close);
+          final open = _transport.open();
+          final tag = await Future.any([
+            open,
+            operation.cancelled.then<NfcTagInfo>(
+              (_) => throw NfcWaitCancelledException(),
+            ),
+          ]);
+          operation.throwIfCancelled();
+          operation.tagDetected();
           if (tag.uid.length < 4 || tag.uid.length > 10) {
             throw NfcTagException('Не удалось прочитать UID метки.');
           }
@@ -47,6 +57,8 @@ class _ReadUidDialogState extends State<ReadUidDialog> {
         }
       });
       if (mounted && !_cancelled) Navigator.pop(context, uid);
+    } on NfcWaitCancelledException {
+      // Waiting was cancelled before a tag was detected.
     } catch (error) {
       if (mounted && !_cancelled) {
         setState(
@@ -65,17 +77,24 @@ class _ReadUidDialogState extends State<ReadUidDialog> {
     super.dispose();
   }
 
+  Future<void> _cancel() async {
+    _cancelled = true;
+    await context.read<NfcService>().cancelWaiting();
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const LText('Приложите метку к телефону'),
-    content: LText(
-      _error ?? 'Считывается только UID. Данные метки не изменяются.',
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const LText('Отмена'),
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _cancel();
+    },
+    child: AlertDialog(
+      title: const LText('Приложите метку к телефону'),
+      content: LText(
+        _error ?? 'Считывается только UID. Данные метки не изменяются.',
       ),
-    ],
+      actions: [TextButton(onPressed: _cancel, child: const LText('Отмена'))],
+    ),
   );
 }

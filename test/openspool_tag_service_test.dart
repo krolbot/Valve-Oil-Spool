@@ -165,6 +165,6 @@ void main() {
     final transport = _FakeNtagTransport()..present = false;
     final service = OpenSpoolTagService(transport);
 
-    expect(() => service.read(), throwsA(isA<OpenSpoolTagException>()));
+    expect(() => service.read(), throwsA(isA<NfcTagException>()));
   });
 }
