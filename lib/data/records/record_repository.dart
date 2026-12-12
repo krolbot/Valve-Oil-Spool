@@ -9,11 +9,21 @@ import '../openspool/openspool_data.dart';
 import '../qidi/qidi_data.dart';
 import 'tag_record.dart';
 
+class RecordStorageException implements Exception {
+  const RecordStorageException();
+  @override
+  String toString() =>
+      'Не удалось прочитать сохранённые метки. Откройте «Данные» и повторите загрузку.';
+}
+
 class RecordRepository extends ChangeNotifier {
   final List<TagRecord> _records = [];
   Future<void>? _loadFuture;
   File? _file;
+  Future<void> _mutations = Future.value();
   bool _loaded = false;
+  bool _loadFailed = false;
+  bool get loadFailed => _loadFailed;
 
   List<TagRecord> get records => List.unmodifiable(_records);
   bool get isLoaded => _loaded;
@@ -23,35 +33,24 @@ class RecordRepository extends ChangeNotifier {
   }
 
   Future<void> _load() async {
-    final directory = await getApplicationDocumentsDirectory();
-    _file = File('${directory.path}${Platform.pathSeparator}records.json');
     try {
+      final directory = await getApplicationDocumentsDirectory();
+      _file = File('${directory.path}${Platform.pathSeparator}records.json');
       await AtomicFileWriter.recover(_file!);
-    } catch (e) {
-      debugPrint('Could not recover records file: $e');
-    }
-    if (!await _file!.exists()) {
-      _loaded = true;
-      notifyListeners();
-      return;
-    }
-
-    try {
-      final content = await _file!.readAsString();
-      final decoded = jsonDecode(content);
-      if (decoded is! List) {
-        return;
+      if (!await _file!.exists()) return;
+      final decoded = jsonDecode(await _file!.readAsString());
+      if (decoded is! List) throw const RecordStorageException();
+      final loaded = <TagRecord>[];
+      for (final item in decoded) {
+        final record = item is Map
+            ? TagRecord.fromJson(Map<String, dynamic>.from(item))
+            : null;
+        if (record == null) throw const RecordStorageException();
+        loaded.add(record);
       }
       _records
         ..clear()
-        ..addAll(
-          decoded
-              .whereType<Map>()
-              .map(
-                (item) => TagRecord.fromJson(Map<String, dynamic>.from(item)),
-              )
-              .whereType<TagRecord>(),
-        );
+        ..addAll(loaded);
       _records.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       var migrated = false;
       for (var i = 0; i < _records.length; i++) {
@@ -72,6 +71,8 @@ class RecordRepository extends ChangeNotifier {
         await _persist();
       }
     } catch (e) {
+      _loadFailed = true;
+      _records.clear();
       debugPrint('Could not load records: $e');
     } finally {
       _loaded = true;
@@ -79,12 +80,35 @@ class RecordRepository extends ChangeNotifier {
     }
   }
 
+  Future<void> retryLoad() async {
+    if (!_loadFailed) return;
+    _loadFuture = null;
+    _loaded = false;
+    _loadFailed = false;
+    notifyListeners();
+    await ensureLoaded();
+  }
+
+  Future<T> _mutate<T>(Future<T> Function() action) {
+    final result = _mutations.then((_) => action());
+    _mutations = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
+  }
+
+  Future<void> _requireWritable() async {
+    await ensureLoaded();
+    if (_loadFailed) throw const RecordStorageException();
+  }
+
   Future<TagRecord> saveQidi({
     required QidiPrinterModel model,
     required QidiTagData data,
     String? name,
-  }) async {
-    await ensureLoaded();
+  }) => _mutate(() async {
+    await _requireWritable();
 
     final generated = name?.trim().isNotEmpty == true
         ? name!.trim()
@@ -102,19 +126,17 @@ class RecordRepository extends ChangeNotifier {
       qidiData: data,
     );
 
-    _records.insert(0, record);
-    await _persist();
-    notifyListeners();
+    await _commit([record, ..._records]);
     return record;
-  }
+  });
 
   Future<TagRecord> saveOpenSpool({
     required OpenSpoolTagData data,
     required OpenSpoolProfile profile,
     required OpenSpoolTier tier,
     String? name,
-  }) async {
-    await ensureLoaded();
+  }) => _mutate(() async {
+    await _requireWritable();
 
     final normalizedData =
         profile == OpenSpoolProfile.u1 &&
@@ -138,25 +160,24 @@ class RecordRepository extends ChangeNotifier {
       openspoolData: normalizedData,
     );
 
-    _records.insert(0, record);
-    await _persist();
-    notifyListeners();
+    await _commit([record, ..._records]);
     return record;
-  }
+  });
 
-  Future<void> updateOpenSpoolData(String id, OpenSpoolTagData data) async {
-    await ensureLoaded();
-    final index = _records.indexWhere((record) => record.id == id);
-    if (index < 0) {
-      return;
-    }
-    _records[index] = _records[index].copyWith(openspoolData: data);
-    await _persist();
-    notifyListeners();
-  }
+  Future<void> updateOpenSpoolData(String id, OpenSpoolTagData data) =>
+      _mutate(() async {
+        await _requireWritable();
+        final index = _records.indexWhere((record) => record.id == id);
+        if (index < 0) {
+          return;
+        }
+        final next = [..._records];
+        next[index] = next[index].copyWith(openspoolData: data);
+        await _commit(next);
+      });
 
-  Future<void> rename(String id, String name) async {
-    await ensureLoaded();
+  Future<void> rename(String id, String name) => _mutate(() async {
+    await _requireWritable();
     final trimmed = name.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError('Имя не может быть пустым');
@@ -166,28 +187,34 @@ class RecordRepository extends ChangeNotifier {
     if (index < 0) {
       return;
     }
-    _records[index] = _records[index].copyWith(
+    final next = [..._records];
+    next[index] = next[index].copyWith(
       name: _uniqueName(trimmed, excludeId: id),
     );
-    await _persist();
+    await _commit(next);
+  });
+
+  Future<void> delete(String id) => _mutate(() async {
+    await _requireWritable();
+    await _commit(_records.where((record) => record.id != id).toList());
+  });
+
+  Future<void> _commit(List<TagRecord> next) async {
+    await _persist(next);
+    _records
+      ..clear()
+      ..addAll(next);
     notifyListeners();
   }
 
-  Future<void> delete(String id) async {
-    await ensureLoaded();
-    _records.removeWhere((record) => record.id == id);
-    await _persist();
-    notifyListeners();
-  }
-
-  Future<void> _persist() async {
+  Future<void> _persist([List<TagRecord>? records]) async {
     final file = _file;
-    if (file == null) {
-      return;
-    }
+    if (file == null) throw const RecordStorageException();
     await AtomicFileWriter.writeString(
       file,
-      jsonEncode(_records.map((record) => record.toJson()).toList()),
+      jsonEncode(
+        (records ?? _records).map((record) => record.toJson()).toList(),
+      ),
     );
   }
 

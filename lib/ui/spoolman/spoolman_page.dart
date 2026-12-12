@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -31,9 +32,16 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
   SpoolmanClient? _client;
   SpoolmanInventoryPage? _page;
   PrinterSpoolmanState? _printer;
-  String _query = '';
+  final _search = TextEditingController();
+  String _loadedQuery = '';
+  bool _editingConnection = false;
+  String? _inventoryError;
+  String? _printerError;
   bool _archived = false;
   bool _loading = false;
+  bool _connecting = false;
+  bool _printerLoading = false;
+  bool _openingSpool = false;
   bool _findingTag = false;
   String? _error;
   int _offset = 0;
@@ -46,6 +54,7 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
       final app = context.read<AppState>();
       try {
         final stored = await _storage.read(key: 'moonraker_connection');
@@ -75,6 +84,8 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
   }
 
   Future<void> _connect(String url, String? apiKey) async {
+    if (_connecting) return;
+    setState(() => _connecting = true);
     try {
       final app = context.read<AppState>();
       final checked = SpoolmanClient.validateBaseUrl(url.trim())
@@ -91,13 +102,19 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
       }
       if (!mounted) return;
       _storedKey = apiKey;
+      _editingConnection = true;
       _resetClient(checked, apiKey);
       app.moonrakerUrl = checked;
       await _refresh();
+      if (mounted && _page != null) {
+        setState(() => _editingConnection = false);
+      }
     } on ArgumentError catch (error) {
       setState(() => _error = error.message?.toString() ?? '$error');
     } catch (_) {
       if (mounted) setState(() => _error = 'Не удалось сохранить подключение.');
+    } finally {
+      if (mounted) setState(() => _connecting = false);
     }
   }
 
@@ -113,11 +130,15 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
     _printer = null;
     _selectedId = null;
     _offset = 0;
+    _error = null;
+    _inventoryError = null;
+    _printerError = null;
   }
 
   @override
   void dispose() {
     _client?.close();
+    _search.dispose();
     super.dispose();
   }
 
@@ -125,44 +146,32 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
     final client = _client;
     if (client == null) return;
     final generation = ++_revision;
+    final query = _search.text.trim();
     setState(() {
       _loading = true;
       _error = null;
+      _inventoryError = null;
+      _printerError = null;
+      _page = null;
       _printer = null;
     });
     try {
-      final values = await Future.wait([
-        client.spools(
-          search: _query,
-          includeArchived: _archived,
-          offset: _offset,
-        ),
-        client.printerState().then<PrinterSpoolmanState?>(
-          (value) => value,
-          onError: (Object error) {
-            if (mounted &&
-                generation == _revision &&
-                identical(client, _client)) {
-              setState(
-                () => _error = error is SpoolmanException
-                    ? error.message
-                    : 'Не удалось получить состояние принтера.',
-              );
-            }
-            return null;
-          },
-        ),
-      ]);
+      unawaited(_refreshPrinter(client, generation));
+      final page = await client.spools(
+        search: query,
+        includeArchived: _archived,
+        offset: _offset,
+      );
       if (!mounted || generation != _revision || !identical(client, _client)) {
         return;
       }
       setState(() {
-        _page = values[0] as SpoolmanInventoryPage;
-        _printer = values[1] as PrinterSpoolmanState?;
+        _loadedQuery = query;
+        _page = page;
       });
     } on SpoolmanException catch (error) {
       if (mounted && generation == _revision && identical(client, _client)) {
-        setState(() => _error = error.message);
+        setState(() => _inventoryError = error.message);
       }
     } finally {
       if (mounted && generation == _revision && identical(client, _client)) {
@@ -171,130 +180,243 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
     }
   }
 
+  Future<void> _refreshPrinter(SpoolmanClient client, int generation) async {
+    _printerLoading = true;
+    try {
+      final printer = await client.printerState();
+      if (mounted && generation == _revision && identical(client, _client)) {
+        setState(() => _printer = printer);
+      }
+    } catch (_) {
+      if (mounted && generation == _revision && identical(client, _client)) {
+        setState(
+          () => _printerError = 'Не удалось получить состояние принтера.',
+        );
+      }
+    } finally {
+      if (mounted && generation == _revision && identical(client, _client)) {
+        setState(() => _printerLoading = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    if (!_restored) return const Center(child: CircularProgressIndicator());
+    final setup = _client == null || _editingConnection;
+    final busy = _loading || _findingTag || _connecting || _openingSpool;
+    final nfc = context.watch<NfcService>();
     return VoList(
       children: [
-        LText('Spoolman', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 4),
-        const LText(
-          'IP-адрес принтера указан в его сетевых настройках. Spoolman должен быть настроен на принтере.',
-        ),
-        const SizedBox(height: 12),
-        _ConnectionCard(
-          initialUrl: app.moonrakerUrl,
-          initialKey: _storedKey,
-          ready: _restored && !_findingTag,
-          onConnect: _connect,
-        ),
-        const SizedBox(height: 12),
-        if (_error != null) _Error(message: _error!),
-        if (_loading)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-        if (_page != null) ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton.icon(
-              onPressed:
-                  _loading ||
-                      _findingTag ||
-                      !context.watch<NfcService>().isAvailable ||
-                      context.watch<NfcService>().isBusy
-                  ? null
-                  : _findByTag,
-              icon: _findingTag
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.nfc),
-              label: const LText('Найти по метке'),
+        Row(
+          children: [
+            Expanded(
+              child: LText(
+                setup ? 'Подключение Spoolman' : 'Катушки',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
             ),
+            if (setup && _client != null)
+              IconButton(
+                tooltip: context.tr('Отмена'),
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                        _editingConnection = false;
+                        _error = null;
+                      }),
+                icon: const Icon(Icons.close),
+              ),
+            if (!setup) ...[
+              IconButton(
+                tooltip: context.tr('Подключение'),
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                        _editingConnection = true;
+                        _error = null;
+                      }),
+                icon: const Icon(Icons.settings_outlined),
+              ),
+              IconButton(
+                tooltip: context.tr('Обновить'),
+                onPressed: busy ? null : _refresh,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (setup) ...[
+          const LText(
+            'IP-адрес принтера указан в его сетевых настройках. Spoolman должен быть настроен на принтере.',
           ),
-          const SizedBox(height: 12),
-          if (_printer != null) _StatusCard(state: _printer),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+          _ConnectionCard(
+            initialUrl: app.moonrakerUrl,
+            initialKey: _storedKey,
+            ready: _restored && !busy,
+            onConnect: _connect,
+          ),
+        ] else ...[
+          FilledButton.icon(
+            onPressed: busy || !nfc.isAvailable || nfc.isBusy
+                ? null
+                : _findByTag,
+            icon: _findingTag
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.nfc),
+            label: const LText('Найти по метке'),
+          ),
+          const SizedBox(height: 16),
           TextField(
             key: const ValueKey('spoolman-search'),
-            onChanged: (value) => _query = value,
-            onSubmitted: (_) {
-              _offset = 0;
-              _refresh();
-            },
+            controller: _search,
+            textInputAction: TextInputAction.search,
+            onSubmitted: busy
+                ? null
+                : (_) {
+                    _offset = 0;
+                    _refresh();
+                  },
             decoration: InputDecoration(
-              label: const LText('Поиск по названию филамента'),
-              border: const OutlineInputBorder(),
+              hintText: context.tr('Поиск по названию филамента'),
+              prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
-                icon: const Icon(Icons.search),
-                onPressed: () {
-                  _offset = 0;
-                  _refresh();
-                },
+                tooltip: context.tr('Найти'),
+                icon: const Icon(Icons.arrow_forward),
+                onPressed: busy
+                    ? null
+                    : () {
+                        _offset = 0;
+                        _refresh();
+                      },
               ),
+              border: const OutlineInputBorder(),
             ),
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const LText('Показывать архивные катушки'),
-            subtitle: const LText(
-              'Архивные катушки нельзя назначить принтеру.',
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+              label: const LText('Включая архив'),
+              selected: _archived,
+              onSelected: busy
+                  ? null
+                  : (value) {
+                      setState(() {
+                        _archived = value;
+                        _offset = 0;
+                      });
+                      _refresh();
+                    },
             ),
-            value: _archived,
-            onChanged: (value) {
-              setState(() {
-                _archived = value;
-                _offset = 0;
-              });
-              _refresh();
-            },
           ),
-          Wrap(
-            spacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed: _loading ? null : _refresh,
+        ],
+        if (_error != null) _Error(message: _error!),
+        if (_inventoryError != null) ...[
+          _Error(message: _inventoryError!),
+          if (!setup)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: busy ? null : _refresh,
                 icon: const Icon(Icons.refresh),
-                label: const LText('Обновить'),
+                label: const LText('Повторить'),
               ),
-              if (_offset > 0)
-                OutlinedButton(
-                  onPressed: _loading
-                      ? null
-                      : () {
-                          setState(() => _offset -= 30);
-                          _refresh();
-                        },
-                  child: const LText('Назад'),
-                ),
-              if ((_page?.items.length ?? 0) == 30)
-                OutlinedButton(
-                  onPressed: _loading
-                      ? null
-                      : () {
-                          setState(() => _offset += 30);
-                          _refresh();
-                        },
-                  child: const LText('Далее'),
-                ),
-            ],
-          ),
-
-          if (!_loading &&
-              _error == null &&
-              _page != null &&
-              _page!.items.isEmpty)
-            const VoNotice('Катушки не найдены.'),
-          if (_page != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              '${context.tr(_page!.total == null ? 'На странице' : 'Всего катушек')}: ${_page!.total ?? _page!.items.length}',
             ),
-            ..._page!.items.map(_spoolTile),
+        ],
+        if (_loading || _openingSpool)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (!setup && _page != null) ...[
+          if (_page!.items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 32),
+              child: Column(
+                children: [
+                  Icon(
+                    _loadedQuery.isNotEmpty
+                        ? Icons.search_off
+                        : Icons.inventory_2_outlined,
+                    size: 40,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 12),
+                  LText(
+                    _loadedQuery.isNotEmpty
+                        ? 'По запросу ничего не найдено.'
+                        : _archived
+                        ? 'В Spoolman пока нет катушек.'
+                        : 'Нет активных катушек.',
+                    textAlign: TextAlign.center,
+                  ),
+                  if (_loadedQuery.isNotEmpty)
+                    TextButton(
+                      onPressed: () {
+                        _search.clear();
+                        _offset = 0;
+                        _refresh();
+                      },
+                      child: const LText('Сбросить поиск'),
+                    ),
+                ],
+              ),
+            ),
+          if (_page!.items.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final spool in _page!.items) ...[
+              _spoolTile(spool),
+              const SizedBox(height: 8),
+            ],
+            if (_page!.total != null)
+              Text(
+                '${context.tr('Всего катушек')}: ${_page!.total}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
           ],
+          if (_offset > 0 || _page!.items.length == 30)
+            Wrap(
+              spacing: 8,
+              children: [
+                if (_offset > 0)
+                  OutlinedButton(
+                    onPressed: busy
+                        ? null
+                        : () {
+                            setState(() => _offset -= 30);
+                            _refresh();
+                          },
+                    child: const LText('Назад'),
+                  ),
+                if (_page!.items.length == 30)
+                  OutlinedButton(
+                    onPressed: busy
+                        ? null
+                        : () {
+                            setState(() => _offset += 30);
+                            _refresh();
+                          },
+                    child: const LText('Далее'),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 16),
+          if (_printerLoading) const LinearProgressIndicator(),
+          if (_printer != null) _StatusCard(state: _printer!),
+          if (_printerError != null)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              leading: const Icon(Icons.warning_amber_outlined),
+              title: const LText('Состояние принтера недоступно'),
+              children: [_Error(message: _printerError!)],
+            ),
         ],
       ],
     );
@@ -317,9 +439,18 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
           '#$id ${filament['name'] ?? filament['material'] ?? context.tr('Без названия')}',
         ),
         subtitle: LText(
-          '${filament['vendor'] is Map ? (filament['vendor'] as Map)['name'] ?? '' : ''}${spool['remaining_weight'] == null ? '' : ' · ${spool['remaining_weight']} ${context.tr('г')}'}${archived ? ' · ${context.tr('В архиве')}' : ''}',
+          [
+            if (filament['vendor'] is Map &&
+                (filament['vendor'] as Map)['name'] != null)
+              '${(filament['vendor'] as Map)['name']}',
+            if (spool['remaining_weight'] != null)
+              '${spool['remaining_weight']} ${context.tr('г')}',
+            if (archived) context.tr('В архиве'),
+          ].where((value) => value.isNotEmpty).join(' · '),
         ),
-        onTap: () => _openSpool(spool),
+        onTap: _loading || _findingTag || _openingSpool
+            ? null
+            : () => _openSpool(spool),
       ),
     );
   }
@@ -364,21 +495,24 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
   }
 
   Future<void> _openSpool(Map<String, dynamic> summary) async {
+    if (_openingSpool) return;
     final client = _client!;
     final id = summary['id'];
     if (id is! int) return;
     setState(() {
       _selectedId = id;
-      _loading = true;
+      _openingSpool = true;
       _error = null;
     });
     try {
       final detail = await client.spool(id);
       if (!mounted || !identical(client, _client)) return;
-      setState(() => _loading = false);
+      setState(() => _openingSpool = false);
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
+        isDismissible: false,
+        enableDrag: false,
         builder: (context) => _SpoolDetail(
           spool: detail,
           client: client,
@@ -393,7 +527,7 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
     } finally {
       if (mounted && identical(client, _client)) {
         setState(() {
-          _loading = false;
+          _openingSpool = false;
           _selectedId = null;
         });
       }
@@ -510,50 +644,43 @@ class _ConnectionCardState extends State<_ConnectionCard> {
 }
 
 class _StatusCard extends StatelessWidget {
-  const _StatusCard({this.state});
-  final PrinterSpoolmanState? state;
+  const _StatusCard({required this.state});
+  final PrinterSpoolmanState state;
+
+  String _slot(BuildContext context, int slot) => slot == 16
+      ? context.tr('Внешняя катушка')
+      : 'Box ${slot ~/ 4 + 1} · ${slot % 4 + 1}';
+
   @override
-  Widget build(BuildContext context) {
-    if (state == null) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(12),
-          child: LText('Состояние принтера ещё не загружено.'),
+  Widget build(BuildContext context) => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    leading: const Icon(Icons.print_outlined),
+    title: const LText('Принтер'),
+    subtitle: LText(
+      !state.connected
+          ? 'Spoolman недоступен'
+          : state.activeSpoolId == null
+          ? 'Нет активной катушки'
+          : '${context.tr('Активная катушка')}: #${state.activeSpoolId}',
+    ),
+    children: [
+      if (state.loadedSlot != null)
+        ListTile(
+          title: const LText('Слот принтера'),
+          subtitle: Text(_slot(context, state.loadedSlot!)),
         ),
-      );
-    }
-    final s = state!;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LText(
-              s.connected ? 'Spoolman подключён' : 'Spoolman недоступен',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            LText(
-              '${context.tr('Загружен слот')}: ${s.loadedSlot ?? '—'} · ${context.tr('Активная катушка')}: ${s.activeSpoolId ?? '—'}',
-            ),
-            LText(
-              s.connected && s.activeSpoolId != null
-                  ? 'Учёт настроен для активной катушки Moonraker.'
-                  : 'Нет активной катушки для учёта расхода.',
-            ),
-            for (final entry in s.slots.entries)
-              Text(
-                '${entry.key == 16 ? context.tr('Внешняя катушка') : 'Box ${entry.key ~/ 4 + 1} · ${entry.key % 4 + 1}'} → #${entry.value}',
-              ),
-            if (s.pendingReports.isNotEmpty)
-              LText(
-                '${context.tr('Ожидают отправки')}: ${s.pendingReports.length}',
-              ),
-          ],
+      for (final entry in state.slots.entries)
+        ListTile(
+          title: Text(_slot(context, entry.key)),
+          subtitle: Text('${context.tr('Катушка')} #${entry.value}'),
         ),
-      ),
-    );
-  }
+      if (state.pendingReports.isNotEmpty)
+        ListTile(
+          title: const LText('Ожидают отправки'),
+          subtitle: Text('${state.pendingReports.length}'),
+        ),
+    ],
+  );
 }
 
 class _SpoolDetail extends StatefulWidget {
@@ -577,131 +704,147 @@ class _SpoolDetailState extends State<_SpoolDetail> {
   Future<void> Function() get onChanged => widget.onChanged;
   bool _busy = false;
   String? _operationError;
+  late PrinterSpoolmanState? _printer = widget.printer;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: .88,
-      minChildSize: .5,
-      maxChildSize: .96,
-      builder: (context, scroll) => AbsorbPointer(
-        absorbing: _busy,
-        child: ListView(
-          controller: scroll,
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: LText(
-                    '${context.tr('Катушка')} #${spool['id']}',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                const CloseButton(),
-              ],
-            ),
-            if (spool['archived'] == true)
-              const VoNotice('Архивную катушку нельзя назначить принтеру.'),
-            if (_busy) const LinearProgressIndicator(),
-            if (_operationError != null) _Error(message: _operationError!),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: () => _prepare(context),
-                  icon: const Icon(Icons.nfc),
-                  label: const LText('Подготовить метку'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: context.watch<NfcService>().isAvailable
-                      ? () => _linkUid(context)
-                      : null,
-                  icon: const Icon(Icons.link),
-                  label: const LText('Связать NFC-метку'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _ObjectFields(value: spool),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => _edit(context, 'spool', spool),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const LText('Изменить катушку'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _measure(context),
-                  icon: const Icon(Icons.scale_outlined),
-                  label: const LText('Взвесить катушку'),
-                ),
-                if (spool['filament'] is Map)
-                  OutlinedButton.icon(
-                    onPressed: () => _edit(
-                      context,
-                      'filament',
-                      Map<String, dynamic>.from(spool['filament'] as Map),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_busy,
+    child: SafeArea(
+      child: DraggableScrollableSheet(
+        expand: false,
+        shouldCloseOnMinExtent: false,
+        initialChildSize: .88,
+        minChildSize: .5,
+        maxChildSize: .96,
+        builder: (context, scroll) => AbsorbPointer(
+          absorbing: _busy,
+          child: ListView(
+            controller: scroll,
+            padding: const EdgeInsets.all(16),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: LText(
+                      '${context.tr('Катушка')} #${spool['id']}',
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    icon: const Icon(Icons.edit_note),
-                    label: const LText('Изменить филамент'),
                   ),
-                if (spool['filament'] is Map &&
-                    (spool['filament'] as Map)['vendor'] is Map)
+                  const CloseButton(),
+                ],
+              ),
+              if (spool['archived'] == true)
+                const VoNotice('Архивную катушку нельзя назначить принтеру.'),
+              if (_busy) const LinearProgressIndicator(),
+              if (_operationError != null) _Error(message: _operationError!),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => _prepare(context),
+                    icon: const Icon(Icons.nfc),
+                    label: const LText('Подготовить метку'),
+                  ),
                   OutlinedButton.icon(
-                    onPressed: () => _edit(
-                      context,
-                      'vendor',
-                      Map<String, dynamic>.from(
-                        (spool['filament'] as Map)['vendor'] as Map,
+                    onPressed: context.watch<NfcService>().isAvailable
+                        ? () => _linkUid(context)
+                        : null,
+                    icon: const Icon(Icons.link),
+                    label: const LText('Связать NFC-метку'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _ObjectFields(value: spool),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => _edit(context, 'spool', spool),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const LText('Изменить катушку'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _measure(context),
+                    icon: const Icon(Icons.scale_outlined),
+                    label: const LText('Взвесить катушку'),
+                  ),
+                  if (spool['filament'] is Map)
+                    OutlinedButton.icon(
+                      onPressed: () => _edit(
+                        context,
+                        'filament',
+                        Map<String, dynamic>.from(spool['filament'] as Map),
                       ),
+                      icon: const Icon(Icons.edit_note),
+                      label: const LText('Изменить филамент'),
                     ),
-                    icon: const Icon(Icons.business_outlined),
-                    label: const LText('Изменить производителя'),
-                  ),
+                  if (spool['filament'] is Map &&
+                      (spool['filament'] as Map)['vendor'] is Map)
+                    OutlinedButton.icon(
+                      onPressed: () => _edit(
+                        context,
+                        'vendor',
+                        Map<String, dynamic>.from(
+                          (spool['filament'] as Map)['vendor'] as Map,
+                        ),
+                      ),
+                      icon: const Icon(Icons.business_outlined),
+                      label: const LText('Изменить производителя'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              LText(
+                'Слоты принтера',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (_printer?.connected != true) ...[
+                const LText('Состояние принтера недоступно'),
+                TextButton(
+                  onPressed: () => _run(() async {
+                    final state = await client.printerState();
+                    if (mounted) setState(() => _printer = state);
+                  }),
+                  child: const LText('Обновить'),
+                ),
+              ] else ...[
+                const LText(
+                  'Выберите слот. Повторный выбор назначенного слота убирает связь.',
+                ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var slot = 0; slot <= 16; slot++)
+                      OutlinedButton.icon(
+                        onPressed:
+                            spool['archived'] == true &&
+                                _printer?.slots[slot] != spool['id']
+                            ? null
+                            : () => _bind(context, slot),
+                        icon: Icon(
+                          _printer?.slots[slot] == spool['id']
+                              ? Icons.check_circle
+                              : Icons.radio_button_unchecked,
+                          semanticLabel: _printer?.slots[slot] == spool['id']
+                              ? context.tr('Назначено этой катушке')
+                              : null,
+                        ),
+                        label: LText(
+                          slot == 16
+                              ? 'Внешняя катушка'
+                              : 'Box ${slot ~/ 4 + 1} · ${slot % 4 + 1}',
+                        ),
+                      ),
+                  ],
+                ),
               ],
-            ),
-            const SizedBox(height: 12),
-            LText(
-              'Слоты принтера',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const LText(
-              'Выберите слот. Повторный выбор назначенного слота убирает связь.',
-            ),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (var slot = 0; slot <= 16; slot++)
-                  OutlinedButton.icon(
-                    onPressed:
-                        spool['archived'] == true &&
-                            widget.printer?.slots[slot] != spool['id']
-                        ? null
-                        : () => _bind(context, slot),
-                    icon: Icon(
-                      widget.printer?.slots[slot] == spool['id']
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
-                      semanticLabel: widget.printer?.slots[slot] == spool['id']
-                          ? context.tr('Назначено этой катушке')
-                          : null,
-                    ),
-                    label: LText(
-                      slot == 16
-                          ? 'Внешняя катушка'
-                          : 'Box ${slot ~/ 4 + 1} · ${slot % 4 + 1}',
-                    ),
-                  ),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

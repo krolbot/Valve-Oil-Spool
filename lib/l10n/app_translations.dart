@@ -71,6 +71,22 @@ class AppTranslations {
   };
 
   static const Map<String, String> _en = {
+    'Работа с меткой': 'Working with tag',
+    'Не убирайте метку до завершения операции.':
+        'Keep the tag in place until the operation finishes.',
+    'Данные метки': 'Tag data',
+    'Не удалось загрузить сохранённые метки. Файл не изменён.':
+        'Could not load saved tags. The file has not been changed.',
+    'Не удалось прочитать сохранённые метки. Откройте «Данные» и повторите загрузку.':
+        'Could not read saved tags. Open Data and retry loading.',
+    'Не удалось загрузить настройки приложения.':
+        'Could not load app settings.',
+    'Не удалось загрузить QIDI CFG.': 'Could not load QIDI CFG.',
+    'Не удалось загрузить настройки Snapmaker.':
+        'Could not load Snapmaker settings.',
+    'Не удалось сбросить CFG. Повторите попытку.':
+        'Could not reset CFG. Please try again.',
+
     'Старые метки QIDI': 'Legacy QIDI tags',
     'Включите «Старые метки QIDI» в настройках.':
         'Enable “Legacy QIDI tags” in Settings.',
@@ -208,6 +224,19 @@ class AppTranslations {
     'Приложите метку к телефону': 'Hold the tag against your phone',
     'Ожидание NFC-метки': 'Waiting for an NFC tag',
     'Найти по метке': 'Find by tag',
+    'Подключение Spoolman': 'Connect Spoolman',
+    'Катушки': 'Spools',
+    'Подключение': 'Connection',
+    'Найти': 'Search',
+    'Включая архив': 'Include archived',
+    'По запросу ничего не найдено.': 'No matching spools.',
+    'В Spoolman пока нет катушек.': 'No spools in Spoolman yet.',
+    'Нет активных катушек.': 'No active spools.',
+    'Сбросить поиск': 'Clear search',
+    'Состояние принтера недоступно': 'Printer status unavailable',
+    'Принтер': 'Printer',
+    'Нет активной катушки': 'No active spool',
+    'Слот принтера': 'Printer slot',
     'К этой метке не привязана катушка.': 'No spool is linked to this tag.',
     'Приложите метку к телефону или отмените ожидание.':
         'Hold the tag against your phone or cancel.',

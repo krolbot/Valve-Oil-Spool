@@ -79,7 +79,16 @@ class _SettingsPageState extends State<SettingsPage> {
           value: app.legacyQidiEnabled,
           onChanged: (value) => app.legacyQidiEnabled = value,
         ),
-        if (app.legacyQidiEnabled) ...[
+        if (app.legacyQidiEnabled && !lists.isLoaded)
+          const Center(child: CircularProgressIndicator()),
+        if (app.legacyQidiEnabled && lists.loadFailed) ...[
+          const LText('Не удалось загрузить QIDI CFG.'),
+          TextButton(
+            onPressed: lists.retryLoad,
+            child: const LText('Повторить'),
+          ),
+        ],
+        if (app.legacyQidiEnabled && lists.isLoaded && !lists.loadFailed) ...[
           const SizedBox(height: 12),
           Card(
             child: Padding(
@@ -153,7 +162,7 @@ class _SettingsPageState extends State<SettingsPage> {
           '${qidiValveOilCatalog.map((item) => item.brand).toSet().length} брендов.',
         ),
         const SizedBox(height: 4),
-        if (app.legacyQidiEnabled)
+        if (app.legacyQidiEnabled && lists.isLoaded && !lists.loadFailed)
           LText(
             'QIDI legacy: ${lists.materialsFor(app.qidiModel).length} материалов · '
             '24 цвета · 2 производителя.',
@@ -280,6 +289,8 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) {
         _message('CFG сброшен, используются встроенные списки');
       }
+    } catch (_) {
+      if (mounted) _message('Не удалось сбросить CFG. Повторите попытку.');
     } finally {
       if (mounted) {
         setState(() => _cfgBusy = false);

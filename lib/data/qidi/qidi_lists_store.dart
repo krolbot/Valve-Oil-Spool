@@ -12,6 +12,8 @@ class QidiListsStore extends ChangeNotifier {
   String? _cfgName;
   Future<void>? _loadFuture;
   bool _loaded = false;
+  bool _loadFailed = false;
+  bool get loadFailed => _loadFailed;
 
   bool get isLoaded => _loaded;
   bool get hasCfg => _slots != null && _slots!.any((slot) => slot.isActive);
@@ -22,15 +24,29 @@ class QidiListsStore extends ChangeNotifier {
     return _loadFuture ??= _load();
   }
 
+  Future<void> retryLoad() async {
+    if (!_loadFailed) return;
+    _loaded = false;
+    _loadFailed = false;
+    notifyListeners();
+    _loadFuture = _load();
+    await _loadFuture;
+  }
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final text = prefs.getString(_cfgTextKey);
       _cfgName = prefs.getString(_cfgNameKey);
       if (text != null && text.trim().isNotEmpty) {
-        _slots = QidiCfgParser.parse(text);
+        final slots = QidiCfgParser.parse(text);
+        if (!slots.any((slot) => slot.isActive)) {
+          throw const FormatException('В CFG нет активных материалов');
+        }
+        _slots = slots;
       }
     } catch (e) {
+      _loadFailed = true;
       debugPrint('Could not load QIDI CFG: $e');
     } finally {
       _loaded = true;
@@ -70,6 +86,7 @@ class QidiListsStore extends ChangeNotifier {
       _cfgName = name.trim();
     }
     _slots = slots;
+    _loadFailed = false;
     notifyListeners();
   }
 
@@ -79,6 +96,7 @@ class QidiListsStore extends ChangeNotifier {
     await prefs.remove(_cfgNameKey);
     _slots = null;
     _cfgName = null;
+    _loadFailed = false;
     notifyListeners();
   }
 }

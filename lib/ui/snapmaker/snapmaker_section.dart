@@ -41,15 +41,25 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
 
   Future<void> _loadSettings() async {
     final store = context.read<SnapmakerSettingsStore>();
-    await store.ensureLoaded();
-    if (!mounted) {
-      return;
-    }
     setState(() {
-      _hostCtrl.text = store.host;
-      _portCtrl.text = '${store.port}';
-      _initialized = true;
+      _busy = true;
+      _error = null;
     });
+    try {
+      await store.ensureLoaded();
+      if (!mounted) return;
+      setState(() {
+        _hostCtrl.text = store.host;
+        _portCtrl.text = '${store.port}';
+        _initialized = true;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Не удалось загрузить настройки Snapmaker.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -72,7 +82,7 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
               children: [
                 TextField(
                   controller: _hostCtrl,
-                  enabled: !_busy,
+                  enabled: _initialized && !_busy,
                   onChanged: (_) => _clearStatus(),
                   keyboardType: TextInputType.url,
                   decoration: const InputDecoration(
@@ -84,7 +94,7 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _portCtrl,
-                  enabled: !_busy,
+                  enabled: _initialized && !_busy,
                   onChanged: (_) => _clearStatus(),
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
@@ -126,6 +136,11 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
             ),
           ),
         ],
+        if (!_initialized && _error != null)
+          TextButton(
+            onPressed: _busy ? null : _loadSettings,
+            child: const LText('Повторить'),
+          ),
         if (_status != null) ...[
           const SizedBox(height: 12),
           Card(
@@ -187,9 +202,12 @@ class _SnapmakerSectionState extends State<SnapmakerSection> {
     setState(() {
       _busy = true;
       _error = null;
+      _status = null;
+      _toolHeads = [];
     });
     try {
       await store.save(host: _hostCtrl.text, port: port);
+      if (!mounted) return;
       await _refreshInternal(store);
     } catch (e) {
       if (mounted) {

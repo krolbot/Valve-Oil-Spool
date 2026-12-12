@@ -21,11 +21,18 @@ class SnapmakerSettingsStore extends ChangeNotifier {
   }
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    _host = prefs.getString(_hostKey) ?? defaultHost;
-    _port = prefs.getInt(_portKey) ?? defaultPort;
-    _loaded = true;
-    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final host = prefs.getString(_hostKey) ?? defaultHost;
+      final port = prefs.getInt(_portKey) ?? defaultPort;
+      _host = host;
+      _port = port;
+      _loaded = true;
+      notifyListeners();
+    } catch (_) {
+      _loadFuture = null;
+      rethrow;
+    }
   }
 
   Future<void> save({required String host, required int port}) async {

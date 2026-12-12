@@ -175,6 +175,23 @@ class _QidiPageState extends State<QidiPage> {
         writeError: writeError,
       );
     }
+    if (!lists.isLoaded || lists.loadFailed) {
+      return VoList(
+        children: [
+          const _FormatSelector(selected: QidiTagFormat.legacy),
+          const SizedBox(height: 16),
+          if (!lists.isLoaded)
+            const Center(child: CircularProgressIndicator())
+          else ...[
+            const LText('Не удалось загрузить QIDI CFG.'),
+            TextButton(
+              onPressed: lists.retryLoad,
+              child: const LText('Повторить'),
+            ),
+          ],
+        ],
+      );
+    }
     final preview = QidiTagData(
       materialId: selectedMaterial.id,
       colorId: selectedColor.id,
@@ -663,7 +680,10 @@ class _ReadResultCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            LText('Прочитано', style: Theme.of(context).textTheme.titleMedium),
+            LText(
+              'Данные метки',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 12),
             _InfoRow(
               label: 'Материал',

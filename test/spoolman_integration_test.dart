@@ -89,6 +89,8 @@ void main() {
     expect(stored['url'], h.app.moonrakerUrl);
     expect(stored['key'], 'fixture-only-not-a-real-key');
     await h.show(page);
+    await tester.tap(find.byTooltip('Connection'));
+    await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
       'fixture-only-not-a-real-key',
@@ -106,6 +108,8 @@ void main() {
       await const FlutterSecureStorage().read(key: 'moonraker_connection'),
       isNull,
     );
+    await tester.tap(find.byTooltip('Connection'));
+    await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
       isEmpty,

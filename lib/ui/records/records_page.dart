@@ -33,6 +33,27 @@ class _RecordsPageState extends State<RecordsPage> {
           return const Center(child: CircularProgressIndicator());
         }
 
+        if (repository.loadFailed) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const LText(
+                    'Не удалось загрузить сохранённые метки. Файл не изменён.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: repository.retryLoad,
+                    child: const LText('Повторить'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
         return Column(
           children: [
             Padding(

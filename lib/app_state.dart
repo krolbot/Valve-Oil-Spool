@@ -111,6 +111,18 @@ class AppState extends ChangeNotifier {
 
   Future<void>? _loadFuture;
   bool _loaded = false;
+  bool get isLoaded => _loaded;
+  bool _loadFailed = false;
+  bool get loadFailed => _loadFailed;
+
+  Future<void> retryLoad() async {
+    if (!_loadFailed) return;
+    _loaded = false;
+    _loadFailed = false;
+    notifyListeners();
+    _loadFuture = _load();
+    await _loadFuture;
+  }
 
   Future<void> ensureLoaded() => _loadFuture ??= _load();
 
@@ -201,6 +213,7 @@ class AppState extends ChangeNotifier {
       _loaded = true;
       notifyListeners();
     } catch (e) {
+      _loadFailed = true;
       debugPrint('Could not load app settings: $e');
       _loaded = true;
       notifyListeners();
@@ -208,7 +221,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
-    if (!_loaded) {
+    if (!_loaded || _loadFailed) {
       return;
     }
     try {

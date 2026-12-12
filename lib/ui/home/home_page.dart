@@ -66,6 +66,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
+    if (!appState.isLoaded) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (appState.loadFailed) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const LText('Не удалось загрузить настройки приложения.'),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: appState.retryLoad,
+                  child: const LText('Повторить'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final language = appState.language;
     final index = appState.homeTab;
     String t(String source) => AppTranslations.translate(language, source);
