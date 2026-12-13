@@ -43,7 +43,7 @@ class UpdateHandoffTest {
         file.parentFile!!.mkdirs(); candidate.copyTo(file, overwrite = true)
         val manager = context.getSystemService(DownloadManager::class.java)
         val id = manager.addCompletedDownload("VO Spool test", "Update test", false,
-            "application/vnd.android.package-archive", file.absolutePath, file.length(), false)
+            "application/vnd.android.package-archive", file.absolutePath, file.length(), true)
         assertTrue(prefs.edit().putLong("downloadId", id)
             .putString("version", target.version).putLong("versionCode", target.versionCode)
             .putLong("size", target.size).putString("sha256", target.sha256)
