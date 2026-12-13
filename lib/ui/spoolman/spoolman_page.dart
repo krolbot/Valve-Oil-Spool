@@ -8,20 +8,26 @@ import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../services/spoolman_client.dart';
-import '../../services/spoolman_tag_mapping.dart';
-import '../../data/qidi/qidi_data.dart';
-import '../../data/openspool/openspool_data.dart';
+import '../tag/write_tag.dart';
 import '../../core/nfc/nfc_service.dart';
-import '../qidi/qidi_page.dart';
-import '../qidi/valve_oil_material_picker.dart';
-import '../openspool/openspool_page.dart';
 import 'spoolman_editor.dart';
 import 'read_uid_dialog.dart';
 import '../widgets/l_text.dart';
 import '../widgets/vo_design.dart';
 
 class SpoolmanPage extends StatefulWidget {
-  const SpoolmanPage({this.clientFactory, super.key});
+  const SpoolmanPage({this.clientFactory, this.uid, super.key});
+  final String? uid;
+
+  static Future<void> open(BuildContext context, {String? uid}) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('Spoolman')),
+            body: SafeArea(top: false, child: SpoolmanPage(uid: uid)),
+          ),
+        ),
+      );
   final SpoolmanClient Function(String url)? clientFactory;
 
   @override
@@ -43,6 +49,7 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
   bool _printerLoading = false;
   bool _openingSpool = false;
   bool _findingTag = false;
+  late String? _pendingUid = widget.uid;
   String? _error;
   int _offset = 0;
   int? _selectedId;
@@ -178,6 +185,15 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
         setState(() => _loading = false);
       }
     }
+    final uid = _pendingUid;
+    if (uid != null &&
+        mounted &&
+        identical(client, _client) &&
+        generation == _revision &&
+        _page != null &&
+        ModalRoute.isCurrentOf(context) == true) {
+      await _findByTag(uid);
+    }
   }
 
   Future<void> _refreshPrinter(SpoolmanClient client, int generation) async {
@@ -261,16 +277,22 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
           ),
         ] else ...[
           FilledButton.icon(
-            onPressed: busy || !nfc.isAvailable || nfc.isBusy
+            onPressed:
+                busy ||
+                    (_pendingUid == null && (!nfc.isAvailable || nfc.isBusy))
                 ? null
-                : _findByTag,
+                : () => _findByTag(_pendingUid),
             icon: _findingTag
                 ? const SizedBox.square(
                     dimension: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.nfc),
-            label: const LText('Найти по метке'),
+            label: LText(
+              _pendingUid == null
+                  ? 'Найти по метке'
+                  : 'Найти по считанной метке',
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -455,7 +477,7 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
     );
   }
 
-  Future<void> _findByTag() async {
+  Future<void> _findByTag([String? scannedUid]) async {
     final client = _client;
     if (client == null || _findingTag) return;
     setState(() {
@@ -463,11 +485,13 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
       _error = null;
     });
     try {
-      final uid = await showDialog<String>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => const ReadUidDialog(),
-      );
+      final uid =
+          scannedUid ??
+          await showDialog<String>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => const ReadUidDialog(),
+          );
       if (uid == null || !mounted || !identical(client, _client)) return;
       final matches = await client.spools(
         tag: uid,
@@ -475,6 +499,7 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
         limit: 2,
       );
       if (!mounted || !identical(client, _client)) return;
+      _pendingUid = null;
       if (matches.items.isEmpty) {
         setState(() => _error = 'К этой метке не привязана катушка.');
         return;
@@ -506,7 +531,11 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
     });
     try {
       final detail = await client.spool(id);
-      if (!mounted || !identical(client, _client)) return;
+      if (!mounted ||
+          !identical(client, _client) ||
+          ModalRoute.isCurrentOf(context) != true) {
+        return;
+      }
       setState(() => _openingSpool = false);
       await showModalBottomSheet<void>(
         context: context,
@@ -1029,89 +1058,7 @@ class _SpoolDetailState extends State<_SpoolDetail> {
   Future<void> _prepare(BuildContext context) => _run(() async {
     final fresh = await client.spool(spool['id'] as int);
     if (!context.mounted) return;
-    final kind = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const LText('Формат метки'),
-        children: [
-          for (final name in ['Valve Oil', 'OpenSpool', 'Snapmaker U1'])
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, name),
-              child: Text(name),
-            ),
-        ],
-      ),
-    );
-    if (kind == null || !context.mounted) return;
-    final app = context.read<AppState>();
-    Widget page;
-    if (kind == 'Valve Oil') {
-      final colors = spoolColors(fresh);
-      QidiValveOilMaterial? selected;
-      final material = await showDialog<QidiValveOilMaterial>(
-        context: context,
-        builder: (context) => StatefulBuilder(
-          builder: (context, update) => AlertDialog(
-            title: const LText('Выберите профиль Valve Oil'),
-            content: SizedBox(
-              width: 440,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '${spoolFilament(fresh)['name'] ?? ''} · ${spoolFilament(fresh)['material'] ?? ''}',
-                  ),
-                  ValveOilMaterialPicker(
-                    selected: selected,
-                    onChanged: (value) => update(() => selected = value),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const LText('Отмена'),
-              ),
-              FilledButton(
-                onPressed: selected == null
-                    ? null
-                    : () => Navigator.pop(context, selected),
-                child: const LText('Выбрать'),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (material == null || !context.mounted) return;
-      app.qidiValveOilId = material.id;
-      app.qidiValveOilName =
-          spoolFilament(fresh)['name']?.toString() ?? material.name;
-      app.qidiValveOilColors = colors
-          .map((v) => '#${v.substring(0, 6)}')
-          .toList();
-      app.qidiWriteFormat = QidiTagFormat.valveOil;
-      page = const QidiPage(initialWrite: true);
-    } else {
-      final profile = kind == 'Snapmaker U1'
-          ? OpenSpoolProfile.u1
-          : OpenSpoolProfile.standard;
-      final data = spoolToOpenSpool(fresh, profile);
-      app.openspoolProfile = profile;
-      app.openspoolTier = profile == OpenSpoolProfile.u1
-          ? OpenSpoolTier.all
-          : OpenSpoolTier.standard;
-      page = OpenSpoolPage(initialData: data);
-    }
-    if (!context.mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: Text('$kind · #${spool['id']}')),
-          body: page,
-        ),
-      ),
-    );
+    await startWrite(context, spool: fresh);
   });
 }
 

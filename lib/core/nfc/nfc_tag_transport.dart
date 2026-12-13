@@ -1,5 +1,8 @@
 import 'dart:typed_data';
 
+import '../utils/byte_utils.dart';
+import 'nfc_service.dart';
+
 enum NfcTagKind { mifareClassic, ntag, unknown }
 
 class NfcTagInfo {
@@ -12,6 +15,9 @@ class NfcTagInfo {
 
   final NfcTagKind kind;
   final Uint8List uid;
+  String? get spoolUid => uid.length >= 4 && uid.length <= 10
+      ? bytesToHex(uid).toUpperCase()
+      : null;
   final String rawType;
   final String? mifareType;
 }
@@ -36,4 +42,32 @@ abstract class NfcTagTransport {
   Future<void> writeMifareBlock(int block, Uint8List data, Uint8List keyA);
 
   Future<Uint8List> transceive(Uint8List command);
+}
+
+extension TagSession on NfcTagTransport {
+  Future<T> withTag<T>(
+    NfcOperation? operation,
+    Future<T> Function(NfcTagInfo) action,
+  ) async {
+    try {
+      operation?.onWaitingCancel(close);
+      final pending = open();
+      final tag = operation == null
+          ? await pending
+          : await Future.any([
+              pending,
+              operation.cancelled.then<NfcTagInfo>(
+                (_) => throw NfcWaitCancelledException(),
+              ),
+            ]);
+      operation?.throwIfCancelled();
+      operation?.tagDetected();
+      return await action(tag);
+    } catch (_) {
+      if (operation?.isCancelled == true) throw NfcWaitCancelledException();
+      rethrow;
+    } finally {
+      await close();
+    }
+  }
 }

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +10,9 @@ import 'package:provider/provider.dart';
 import '../../app_state.dart';
 import '../../core/nfc/flutter_nfc_transport.dart';
 import '../../core/nfc/nfc_service.dart';
-import '../../core/nfc/nfc_tag_transport.dart';
+import '../records/record_detail_page.dart';
+import '../tag/tag_review.dart';
+import '../settings/settings_page.dart';
 import '../../data/openspool/openspool_data.dart';
 import '../../data/openspool/openspool_ntag.dart';
 import '../../data/records/record_repository.dart';
@@ -24,23 +25,15 @@ import '../nfc/nfc_wait_dialog.dart';
 import '../widgets/alpha_picker_dialog.dart';
 import '../widgets/color_picker_dialog.dart';
 
-class OpenSpoolPage extends StatefulWidget {
-  const OpenSpoolPage({this.transport, this.initialData, super.key});
+class NtagEditor extends StatefulWidget {
+  const NtagEditor({required this.profile, this.initialData, super.key});
+  final OpenSpoolProfile profile;
   final OpenSpoolTagData? initialData;
-  final NfcTagTransport? transport;
-
   @override
-  State<OpenSpoolPage> createState() => _OpenSpoolPageState();
+  State<NtagEditor> createState() => _NtagEditorState();
 }
 
-class _OpenSpoolPageState extends State<OpenSpoolPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController = TabController(
-    length: 2,
-    vsync: this,
-    initialIndex: widget.initialData == null ? 0 : 1,
-  );
-
+class _NtagEditorState extends State<NtagEditor> {
   late final TextEditingController _colorCtrl = TextEditingController(
     text: '#FFFFFF',
   );
@@ -71,10 +64,8 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
   String _material = 'PLA';
   String _subtype = 'Basic';
   String? _u1Id;
-  OpenSpoolTagData? _readData;
   OpenSpoolNtagType _ntagType = OpenSpoolNtagType.ntag215;
   bool _busy = false;
-  String? _readError;
   String? _writeError;
 
   @override
@@ -82,6 +73,8 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
     super.initState();
     final data = widget.initialData;
     if (data == null) return;
+    _u1Id = data.id;
+    _ntagType = data.ntagType;
     _brand = data.brand ?? '';
     _material = data.type;
     _subtype = data.subtype ?? '';
@@ -98,7 +91,6 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
 
   @override
   void dispose() {
-    _tabController.dispose();
     _colorCtrl.dispose();
     _minCtrl.dispose();
     _maxCtrl.dispose();
@@ -113,181 +105,35 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
 
   @override
   Widget build(BuildContext context) {
-    final appState = context.watch<AppState>();
-    final profile = appState.openspoolProfile;
-    final tier = appState.openspoolTier;
-    final language = appState.language;
-    final nfc = context.watch<NfcService>();
-    final available = nfc.isAvailable;
-    final nfcBusy = nfc.isBusy;
-    final snapmaker = context.watch<SnapmakerStatusService>();
-    final snapmakerBlocked = snapmaker.isBlocked;
-    final snapmakerHint = snapmaker.status == SnapmakerStatus.unknown
-        ? 'Snapmaker не проверен — откройте Настройки → Snapmaker U1 и нажмите «Проверить».'
-        : 'Snapmaker недоступен — проверьте подключение в Настройках.';
-
-    return Column(
-      children: [
-        TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: AppTranslations.translate(language, 'Читать')),
-            Tab(text: AppTranslations.translate(language, 'Записать')),
-          ],
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              _buildReadTab(
-                profile,
-                available,
-                nfcBusy,
-                snapmakerBlocked,
-                snapmakerHint,
-                _readError,
-              ),
-              _buildWriteTab(
-                profile,
-                tier,
-                available,
-                nfcBusy,
-                snapmakerBlocked,
-                snapmakerHint,
-                _writeError,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildReadTab(
-    OpenSpoolProfile profile,
-    bool available,
-    bool nfcBusy,
-    bool snapmakerBlocked,
-    String snapmakerHint,
-    String? readError,
-  ) {
-    return VoList(
-      children: [
-        if (nfcBusy) ...[
-          const VoNotice('Выполняется NFC-операция', busy: true),
-          const SizedBox(height: 16),
-        ],
-        _SectionTitle(
-          title: profile == OpenSpoolProfile.u1
-              ? 'Чтение Snapmaker U1'
-              : 'Чтение OpenSpool',
-          subtitle: 'Нажмите «Прочитать метку», затем приложите NTAG215 или NTAG216 к телефону. NTAG213 не поддерживается.',
-        ),
-        if (!available) ...[
-          const SizedBox(height: 12),
-          const _HintCard(
-            text: 'NFC недоступен — чтение и запись метки выключены.',
-          ),
-        ],
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: _busy || !available || nfcBusy ? null : _read,
-          icon: _busy
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.nfc),
-          label: LText(_busy ? 'Читаю…' : 'Прочитать метку'),
-        ),
-        const SizedBox(height: 16),
-        if (readError != null)
-          _ErrorCard(message: readError)
-        else if (_readData != null)
-          _ReadResultCard(
-            data: _readData!,
-            profile: profile,
-            saving: _busy,
-            onSave: () => _saveData(
-              _readData!,
-              _readData!.detectedProfile,
-              _readData!.detectedTier,
-            ),
-            onSend: () => _sendToU1(_readData!),
-            showSend: profile == OpenSpoolProfile.u1,
-            sendEnabled: !snapmakerBlocked,
-            sendHint: snapmakerBlocked ? snapmakerHint : null,
-          ),
-      ],
-    );
-  }
-
-  Widget _buildWriteTab(
-    OpenSpoolProfile profile,
-    OpenSpoolTier tier,
-    bool available,
-    bool nfcBusy,
-    bool snapmakerBlocked,
-    String snapmakerHint,
-    String? writeError,
-  ) {
+    final profile = widget.profile;
     final isU1 = profile == OpenSpoolProfile.u1;
-    final showPhysicals = isU1;
-    final showAdditionalColors = isU1 && tier == OpenSpoolTier.all;
+    final tier = isU1 ? OpenSpoolTier.all : OpenSpoolTier.standard;
+    final nfc = context.watch<NfcService>();
+    final blocked = context.watch<SnapmakerStatusService>().isBlocked;
     final data = _buildData();
-
+    final error = _validationError(isU1);
+    final disabled = error != null || _busy;
     return VoList(
       children: [
-        if (nfcBusy) ...[
-          const VoNotice('Выполняется NFC-операция', busy: true),
-          const SizedBox(height: 16),
-        ],
-        _SectionTitle(
-          title: profile == OpenSpoolProfile.u1
-              ? 'Запись Snapmaker U1'
-              : 'Запись OpenSpool',
-          subtitle: 'NTAG215 или NTAG216. NTAG213 не поддерживается.',
-        ),
-        if (!available) ...[
-          const SizedBox(height: 12),
-          const _HintCard(
-            text:
-                'NFC недоступен — чтение и запись метки выключены. '
-                'Сохранение и отправка на U1 работают.',
-          ),
-        ],
-        if (isU1)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _busy ? null : _resetU1Form,
-              icon: const Icon(Icons.add_circle_outline),
-              label: const LText('Новая метка'),
-            ),
-          ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<OpenSpoolTier>(
+        const Text('NTAG215 / 216'),
+        const SizedBox(height: 16),
+        DropdownButtonFormField<String>(
+          key: ValueKey('os-material-$_material'),
           isExpanded: true,
-          key: ValueKey('os-tier-${profile.name}-${tier.name}'),
-          initialValue: tier,
+          initialValue: _material,
           decoration: const InputDecoration(
-            label: LText('Версия данных'),
+            label: LText('Материал'),
             border: OutlineInputBorder(),
           ),
-          items:
-              (isU1
-                      ? const [OpenSpoolTier.standard, OpenSpoolTier.all]
-                      : const [OpenSpoolTier.basic, OpenSpoolTier.standard])
-                  .map(
-                    (value) => DropdownMenuItem(
-                      value: value,
-                      child: LText(_tierLabel(value)),
-                    ),
-                  )
-                  .toList(),
+          items: {...openSpoolMaterials.map((v) => v.name), _material}
+              .map(
+                (material) =>
+                    DropdownMenuItem(value: material, child: LText(material)),
+              )
+              .toList(),
           onChanged: (value) {
             if (value != null) {
-              context.read<AppState>().openspoolTier = value;
+              _applyPreset(value);
             }
           },
         ),
@@ -308,27 +154,6 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
           onChanged: (value) {
             if (value != null) {
               setState(() => _brand = value);
-            }
-          },
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          key: ValueKey('os-material-$_material'),
-          isExpanded: true,
-          initialValue: _material,
-          decoration: const InputDecoration(
-            label: LText('Материал'),
-            border: OutlineInputBorder(),
-          ),
-          items: {...openSpoolMaterials.map((v) => v.name), _material}
-              .map(
-                (material) =>
-                    DropdownMenuItem(value: material, child: LText(material)),
-              )
-              .toList(),
-          onChanged: (value) {
-            if (value != null) {
-              _applyPreset(value);
             }
           },
         ),
@@ -364,68 +189,77 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
         ],
         const SizedBox(height: 12),
         _ColorField(controller: _colorCtrl, onTap: _pickColor),
-        const SizedBox(height: 12),
-        const SizedBox(height: 12),
-        LText(
-          'Температура сопла',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        const SizedBox(height: 12),
-        VoFieldPair(
-          first: _Field(
-            controller: _minCtrl,
-            label: 'Сопло min, °C',
-            keyboardType: TextInputType.number,
-            onChanged: _rebuild,
+        const SizedBox(height: 16),
+        ExpansionTile(
+          title: LText(
+            isU1 ? 'Температура и параметры катушки' : 'Температура сопла',
           ),
-          second: _Field(
-            controller: _maxCtrl,
-            label: 'Сопло max, °C',
-            keyboardType: TextInputType.number,
-            onChanged: _rebuild,
-          ),
+          tilePadding: EdgeInsets.zero,
+          maintainState: true,
+          children: [
+            if (isU1)
+              LText(
+                'Температура сопла',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            const SizedBox(height: 12),
+            VoFieldPair(
+              first: _Field(
+                controller: _minCtrl,
+                label: 'Сопло min, °C',
+                keyboardType: TextInputType.number,
+                onChanged: _rebuild,
+              ),
+              second: _Field(
+                controller: _maxCtrl,
+                label: 'Сопло max, °C',
+                keyboardType: TextInputType.number,
+                onChanged: _rebuild,
+              ),
+            ),
+            if (isU1) ...[
+              const SizedBox(height: 12),
+              _AlphaField(controller: _alphaCtrl, onTap: _pickAlpha),
+              const SizedBox(height: 12),
+              VoFieldPair(
+                first: _Field(
+                  controller: _bedMinCtrl,
+                  label: 'Стол min, °C',
+                  keyboardType: TextInputType.number,
+                  onChanged: _rebuild,
+                ),
+                second: _Field(
+                  controller: _bedMaxCtrl,
+                  label: 'Стол max, °C',
+                  keyboardType: TextInputType.number,
+                  onChanged: _rebuild,
+                ),
+              ),
+            ],
+            if (isU1) ...[
+              const SizedBox(height: 24),
+              LText('Катушка', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 12),
+              VoFieldPair(
+                first: _Field(
+                  controller: _weightCtrl,
+                  label: 'Вес, г',
+                  keyboardType: TextInputType.number,
+                  onChanged: _rebuild,
+                ),
+                second: _Field(
+                  controller: _diameterCtrl,
+                  label: 'Диаметр, мм',
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  onChanged: _rebuild,
+                ),
+              ),
+            ],
+          ],
         ),
         if (isU1) ...[
-          const SizedBox(height: 12),
-          _AlphaField(controller: _alphaCtrl, onTap: _pickAlpha),
-          const SizedBox(height: 12),
-          VoFieldPair(
-            first: _Field(
-              controller: _bedMinCtrl,
-              label: 'Стол min, °C',
-              keyboardType: TextInputType.number,
-              onChanged: _rebuild,
-            ),
-            second: _Field(
-              controller: _bedMaxCtrl,
-              label: 'Стол max, °C',
-              keyboardType: TextInputType.number,
-              onChanged: _rebuild,
-            ),
-          ),
-        ],
-        if (showPhysicals) ...[
-          const SizedBox(height: 24),
-          LText('Катушка', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 12),
-          VoFieldPair(
-            first: _Field(
-              controller: _weightCtrl,
-              label: 'Вес, г',
-              keyboardType: TextInputType.number,
-              onChanged: _rebuild,
-            ),
-            second: _Field(
-              controller: _diameterCtrl,
-              label: 'Диаметр, мм',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              onChanged: _rebuild,
-            ),
-          ),
-        ],
-        if (showAdditionalColors) ...[
           const SizedBox(height: 12),
           _Field(
             controller: _extraCtrl,
@@ -435,44 +269,82 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
           ),
         ],
         const SizedBox(height: 16),
-        _PreviewCard(data: data, profile: profile, tier: tier),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _busy || !available || nfcBusy
-              ? null
-              : () => _write(data, profile, tier),
-          icon: _busy
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.nfc),
-          label: LText(_busy ? 'Записываю…' : 'Записать метку'),
-        ),
-        if (writeError != null) ...[
-          const SizedBox(height: 12),
-          _ErrorCard(message: writeError),
-        ],
+        if (error != null) VoNotice(error, error: true),
+        if (_writeError != null) VoNotice(_writeError!, error: true),
+        if (nfc.isAvailable)
+          FilledButton.icon(
+            onPressed: disabled || nfc.isBusy
+                ? null
+                : () => _write(data, profile, tier),
+            icon: const Icon(Icons.nfc),
+            label: const LText('Проверить и записать'),
+          )
+        else
+          const VoNotice('NFC недоступен — чтение и запись метки выключены.'),
         const SizedBox(height: 8),
-        if (isU1) ...[
-          OutlinedButton.icon(
-            onPressed: _busy || snapmakerBlocked ? null : () => _sendToU1(data),
-            icon: const Icon(Icons.print_outlined),
-            label: const LText('Отправить на U1'),
-          ),
-          if (snapmakerBlocked) ...[
-            const SizedBox(height: 4),
-            LText(snapmakerHint, style: const TextStyle(fontSize: 12)),
-          ],
-          const SizedBox(height: 8),
-        ],
         OutlinedButton.icon(
-          onPressed: _busy ? null : () => _saveData(data, profile, tier),
+          onPressed: disabled ? null : () => _saveData(data, profile, tier),
           icon: const Icon(Icons.save_outlined),
-          label: const LText('Сохранить в данные'),
+          label: const LText('Сохранить на телефоне'),
         ),
+        if (isU1) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _busy
+                ? null
+                : blocked
+                ? () => SettingsPage.open(context)
+                : disabled
+                ? null
+                : () => _sendToU1(data),
+            icon: const Icon(Icons.print_outlined),
+            label: LText(
+              blocked ? 'Настроить Snapmaker U1' : 'Отправить на U1',
+            ),
+          ),
+          if (_u1Id != null)
+            TextButton(
+              onPressed: _busy ? null : _resetU1Form,
+              child: const LText('Новая метка'),
+            ),
+        ],
       ],
     );
+  }
+
+  String? _validationError(bool u1) {
+    for (final (min, max) in [
+      (_minCtrl, _maxCtrl),
+      if (u1) (_bedMinCtrl, _bedMaxCtrl),
+    ]) {
+      final low = _intOrNull(min.text);
+      final high = _intOrNull(max.text);
+      if ((min.text.trim().isNotEmpty && low == null) ||
+          (max.text.trim().isNotEmpty && high == null) ||
+          (low != null && high != null && low > high)) {
+        return 'Проверьте диапазон температур.';
+      }
+    }
+    if (!u1) return null;
+    final diameter = _doubleOrNull(_diameterCtrl.text);
+    if ((_intOrNull(_weightCtrl.text) ?? 0) <= 0 ||
+        diameter == null ||
+        !(diameter * 100).isFinite ||
+        (diameter * 100).round() <= 0) {
+      return 'Укажите вес и диаметр больше нуля.';
+    }
+    if (_extraCtrl.text.split(',').length > 3) {
+      return 'Формат метки поддерживает не больше четырёх цветов.';
+    }
+    if (_extraCtrl.text.trim().isNotEmpty &&
+        _extraCtrl.text
+            .split(',')
+            .any(
+              (color) => !RegExp(r'^#?[a-fA-F0-9]{6}$').hasMatch(color.trim()),
+            )) {
+      return 'Введите цвета в формате #RRGGBB через запятую.';
+    }
+    return null;
   }
 
   void _rebuild(String _) => setState(() {});
@@ -527,8 +399,6 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
       _extraCtrl.text = '';
       _u1Id = null;
       _ntagType = OpenSpoolNtagType.ntag215;
-      _readData = null;
-      _readError = null;
       _writeError = null;
     });
   }
@@ -556,66 +426,22 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
     );
   }
 
-  Future<void> _read() async {
-    final nfc = context.read<NfcService>();
-    if (!nfc.isAvailable) {
-      setState(() => _readError = 'NFC недоступен.');
-      return;
-    }
-
-    setState(() {
-      _busy = true;
-      _readError = null;
-      _readData = null;
-    });
-
-    try {
-      final request = nfc.runExclusive(
-        (operation) =>
-            OpenSpoolTagService(widget.transport ?? FlutterNfcTagTransport())
-                .read(operation),
-      );
-      unawaited(showNfcWaitDialog(context, nfc));
-      final data = await request;
-      if (!mounted) {
-        return;
-      }
-      final detectedProfile = data.detectedProfile;
-      final detectedTier = data.detectedTier;
-      if (detectedProfile != null) {
-        context.read<AppState>().openspoolProfile = detectedProfile;
-      }
-      if (detectedTier != null) {
-        context.read<AppState>().openspoolTier = detectedTier;
-      }
-      setState(() {
-        _readData = data;
-        _ntagType = data.ntagType;
-        _u1Id = data.id;
-      });
-      _showMessage(
-        detectedProfile == OpenSpoolProfile.u1
-            ? 'Snapmaker-метка прочитана'
-            : 'OpenSpool-метка прочитана',
-      );
-    } on NfcWaitCancelledException {
-      // No error dialog on cancellation.
-    } catch (e) {
-      if (mounted) {
-        setState(() => _readError = e.toString());
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
-  }
-
   Future<void> _write(
     OpenSpoolTagData data,
     OpenSpoolProfile profile,
     OpenSpoolTier tier,
   ) async {
+    if (profile == OpenSpoolProfile.u1 && (data.id?.trim().isEmpty ?? true)) {
+      data = data.withId(newOpenSpoolTagId());
+    }
+    if (!await confirmTagWrite(
+          context,
+          TagFormat.ntag(profile),
+          NtagDetails(data, profile, tier),
+        ) ||
+        !mounted) {
+      return;
+    }
     final nfc = context.read<NfcService>();
     if (!nfc.isAvailable) {
       setState(() => _writeError = 'NFC недоступен.');
@@ -629,9 +455,8 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
 
     try {
       final request = nfc.runExclusive(
-        (operation) => OpenSpoolTagService(
-          widget.transport ?? FlutterNfcTagTransport(),
-        ).write(data, profile: profile, tier: tier, operation: operation),
+        (operation) => OpenSpoolTagService(FlutterNfcTagTransport())
+            .write(data, profile: profile, tier: tier, operation: operation),
       );
       unawaited(showNfcWaitDialog(context, nfc));
       final result = await request;
@@ -641,7 +466,6 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
       setState(() {
         _ntagType = result.ntagType;
         _u1Id = result.data.id;
-        _readData = result.data;
       });
       _showMessage(
         profile == OpenSpoolProfile.u1
@@ -669,25 +493,23 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
   }
 
   Future<void> _saveData(
-    OpenSpoolTagData data, [
-    OpenSpoolProfile? profile,
-    OpenSpoolTier? tier,
-  ]) async {
-    final appState = context.read<AppState>();
+    OpenSpoolTagData data,
+    OpenSpoolProfile profile,
+    OpenSpoolTier tier,
+  ) async {
     final repository = context.read<RecordRepository>();
     setState(() => _busy = true);
 
     try {
       final record = await repository.saveOpenSpool(
         data: data,
-        profile: profile ?? appState.openspoolProfile,
-        tier: tier ?? appState.openspoolTier,
+        profile: profile,
+        tier: tier,
       );
       if (!mounted) {
         return;
       }
-      setState(() => _u1Id = record.openspoolData?.id ?? _u1Id);
-      _showMessage('Сохранено: ${record.name}');
+      RecordDetailPage.afterSave(context, record);
     } catch (e) {
       if (mounted) {
         _showMessage('Не удалось сохранить запись: $e');
@@ -705,14 +527,6 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
       ..showSnackBar(SnackBar(content: LText(text)));
   }
 
-  String _tierLabel(OpenSpoolTier tier) {
-    return switch (tier) {
-      OpenSpoolTier.basic => 'Basic',
-      OpenSpoolTier.standard => 'Standard',
-      OpenSpoolTier.all => 'All (U1)',
-    };
-  }
-
   int? _intOrNull(String text) {
     final value = int.tryParse(text.trim());
     return value;
@@ -720,25 +534,6 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
 
   double? _doubleOrNull(String text) {
     return double.tryParse(text.trim().replaceAll(',', '.'));
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        LText(title, style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 4),
-        LText(subtitle, style: Theme.of(context).textTheme.bodySmall),
-      ],
-    );
   }
 }
 
@@ -839,179 +634,6 @@ class _Field extends StatelessWidget {
                 hint!,
               ),
         border: const OutlineInputBorder(),
-      ),
-    );
-  }
-}
-
-class _PreviewCard extends StatelessWidget {
-  const _PreviewCard({
-    required this.data,
-    required this.profile,
-    required this.tier,
-  });
-
-  final OpenSpoolTagData data;
-  final OpenSpoolProfile profile;
-  final OpenSpoolTier tier;
-
-  @override
-  Widget build(BuildContext context) {
-    final json = const JsonEncoder.withIndent('  ')
-        .convert(data.toJson(profile: profile, tier: tier));
-
-    return VoTechnical(title: 'JSON для записи', text: json);
-  }
-}
-
-class _ReadResultCard extends StatelessWidget {
-  const _ReadResultCard({
-    required this.data,
-    required this.profile,
-    required this.saving,
-    required this.onSave,
-    required this.onSend,
-    required this.showSend,
-    required this.sendEnabled,
-    this.sendHint,
-  });
-
-  final OpenSpoolTagData data;
-  final OpenSpoolProfile profile;
-  final bool saving;
-  final VoidCallback onSave;
-  final VoidCallback onSend;
-  final bool showSend;
-  final bool sendEnabled;
-  final String? sendHint;
-
-  @override
-  Widget build(BuildContext context) {
-    final json = const JsonEncoder.withIndent('  ')
-        .convert(data.toJson(profile: profile, tier: OpenSpoolTier.all));
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LText(
-              'Данные метки',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            _InfoRow(label: 'Метка', value: data.ntagType.label),
-            _InfoRow(label: 'Бренд', value: data.brand ?? '—'),
-            _InfoRow(label: 'Материал', value: data.type),
-            _InfoRow(label: 'Подтип', value: data.subtype ?? '—'),
-            _InfoRow(label: 'Цвет', value: data.colorHex),
-            _InfoRow(
-              label: 'Сопло',
-              value: '${data.minTemp ?? '—'}–${data.maxTemp ?? '—'} °C',
-            ),
-            if (data.alpha != null)
-              _InfoRow(label: 'Alpha', value: data.alpha!),
-            if (data.weight != null)
-              _InfoRow(label: 'Вес', value: '${data.weight} г'),
-            if (data.diameter != null)
-              _InfoRow(label: 'Диаметр', value: '${data.diameter} мм'),
-            if (data.additionalColorHexes.isNotEmpty)
-              _InfoRow(
-                label: 'Доп. цвета',
-                value: data.additionalColorHexes.join(', '),
-              ),
-            const Divider(height: 24),
-            ExpansionTile(
-              title: const LText('JSON'),
-              children: [
-                SelectableText(
-                  json,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              alignment: WrapAlignment.start,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (showSend)
-                  OutlinedButton.icon(
-                    onPressed: saving || !sendEnabled ? null : onSend,
-                    icon: const Icon(Icons.print_outlined),
-                    label: const LText('Отправить на U1'),
-                  ),
-                FilledButton.tonalIcon(
-                  onPressed: saving ? null : onSave,
-                  icon: const Icon(Icons.save_outlined),
-                  label: const LText('Сохранить в данные'),
-                ),
-              ],
-            ),
-            if (showSend && !sendEnabled && sendHint != null) ...[
-              const SizedBox(height: 8),
-              LText(sendHint!, style: const TextStyle(fontSize: 12)),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return VoDataRow(label: label, value: value);
-  }
-}
-
-class _HintCard extends StatelessWidget {
-  const _HintCard({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            const Icon(Icons.info_outline),
-            const SizedBox(width: 12),
-            Expanded(child: LText(text)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorCard extends StatelessWidget {
-  const _ErrorCard({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: Theme.of(context).colorScheme.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: LText(
-          message,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onErrorContainer,
-          ),
-        ),
       ),
     );
   }

@@ -32,6 +32,13 @@ class TagRecord {
   final OpenSpoolTier? openspoolTier;
   final OpenSpoolTagData? openspoolData;
 
+  String get formatLabel => switch (type) {
+    TagRecordType.qidi =>
+      qidiData?.isValveOil == true ? 'Valve Oil' : 'QIDI legacy',
+    TagRecordType.openspool =>
+      openspoolProfile == OpenSpoolProfile.u1 ? 'Snapmaker U1' : 'OpenSpool',
+  };
+
   String get summary {
     if (type == TagRecordType.qidi && qidiData != null) {
       return qidiData!.describe(qidiModel ?? QidiPrinterModel.plus4);
@@ -137,8 +144,8 @@ class TagRecord {
       final manufacturerId = qidiJson['manufacturerId'];
       final formatName = qidiJson['format'];
       final filamentId = qidiJson['filamentId'];
-      final isValveOil = formatName == QidiTagFormat.valveOil.name ||
-          filamentId is String;
+      final isValveOil =
+          formatName == QidiTagFormat.valveOil.name || filamentId is String;
       if (isValveOil && filamentId is String) {
         final colors = <int>[];
         final rawColors = qidiJson['colors'];

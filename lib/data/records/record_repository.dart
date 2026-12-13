@@ -13,7 +13,7 @@ class RecordStorageException implements Exception {
   const RecordStorageException();
   @override
   String toString() =>
-      'Не удалось прочитать сохранённые метки. Откройте «Данные» и повторите загрузку.';
+      'Не удалось прочитать сохранённые метки. Откройте «Сохранённые метки» и повторите загрузку.';
 }
 
 class RecordRepository extends ChangeNotifier {

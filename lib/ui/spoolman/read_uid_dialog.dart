@@ -34,25 +34,14 @@ class _ReadUidDialogState extends State<ReadUidDialog> {
       final uid = await nfc.runExclusive((operation) async {
         _ownsSession = true;
         try {
-          operation.onWaitingCancel(_transport.close);
-          final open = _transport.open();
-          final tag = await Future.any([
-            open,
-            operation.cancelled.then<NfcTagInfo>(
-              (_) => throw NfcWaitCancelledException(),
-            ),
-          ]);
-          operation.throwIfCancelled();
-          operation.tagDetected();
-          if (tag.uid.length < 4 || tag.uid.length > 10) {
-            throw NfcTagException('Не удалось прочитать UID метки.');
-          }
-          return tag.uid
-              .map((v) => v.toRadixString(16).padLeft(2, '0'))
-              .join()
-              .toUpperCase();
+          return await _transport.withTag(operation, (tag) async {
+            final uid = tag.spoolUid;
+            if (uid == null) {
+              throw NfcTagException('Не удалось прочитать UID метки.');
+            }
+            return uid;
+          });
         } finally {
-          await _transport.close();
           _ownsSession = false;
         }
       });

@@ -1,17 +1,18 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../services/app_update_controller.dart';
 import '../settings/app_updates_page.dart';
 import '../../core/nfc/nfc_service.dart';
-import '../../l10n/app_translations.dart';
-import '../nfc/nfc_page.dart';
+import '../../data/records/record_repository.dart';
+import '../records/record_detail_page.dart';
+import '../records/record_swatch.dart';
 import '../records/records_page.dart';
 import '../settings/settings_page.dart';
 import '../spoolman/spoolman_page.dart';
-import '../tag/tag_page.dart';
+import '../tag/scan_result.dart';
+import '../tag/write_tag.dart';
 import '../widgets/l_text.dart';
 import '../widgets/vo_design.dart';
 
@@ -23,8 +24,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
-  DateTime? _lastBackAt;
-
   @override
   void initState() {
     super.initState();
@@ -45,24 +44,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         nfc.refresh();
       }
     }
-  }
-
-  void _onPopInvoked(bool didPop, Object? result) {
-    if (didPop) {
-      return;
-    }
-    final now = DateTime.now();
-    final last = _lastBackAt;
-    if (last == null || now.difference(last) > const Duration(seconds: 2)) {
-      _lastBackAt = now;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: LText('Нажмите «Назад» ещё раз для выхода')),
-        );
-      return;
-    }
-    SystemNavigator.pop();
   }
 
   @override
@@ -92,113 +73,124 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
       );
     }
-    final language = appState.language;
-    final index = appState.homeTab;
-    String t(String source) => AppTranslations.translate(language, source);
-
-    return PopScope<Object?>(
-      canPop: false,
-      onPopInvokedWithResult: _onPopInvoked,
-      child: Scaffold(
-        appBar: AppBar(
-          actions: [
-            if (updates?.hasUpdate ?? false)
-              IconButton(
-                tooltip: t('Доступно обновление'),
-                icon: const Icon(Icons.system_update),
-                onPressed: () => AppUpdatesPage.open(context),
-              ),
+    final nfc = context.watch<NfcService>();
+    final repository = context.watch<RecordRepository>();
+    final recent = repository.records.take(3);
+    final problem = switch (nfc.status) {
+      NfcStatus.available => null,
+      NfcStatus.checking => 'Проверка NFC…',
+      NfcStatus.disabled => 'Включите NFC в настройках Android.',
+      NfcStatus.unsupported => 'NFC не поддерживается',
+      NfcStatus.error => 'Не удалось проверить NFC',
+    };
+    return Scaffold(
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            VoMark(),
+            SizedBox(width: 8),
+            Flexible(child: Text('VO Spool')),
           ],
-          title: const Row(
-            children: [VoMark(), SizedBox(width: 8), Text('VO Spool')],
-          ),
         ),
-        body: SafeArea(
-          top: false,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final pages = IndexedStack(
-                index: index,
-                children: const [
-                  NfcPage(),
-                  TagPage(),
-                  RecordsPage(),
-                  SpoolmanPage(),
-                  SettingsPage(),
-                ],
-              );
-              if (constraints.maxWidth < 720) return pages;
-              return Row(
-                children: [
-                  NavigationRail(
-                    selectedIndex: index,
-                    labelType: NavigationRailLabelType.all,
-                    onDestinationSelected: (value) => appState.homeTab = value,
-                    destinations: const [
-                      NavigationRailDestination(
-                        icon: Icon(Icons.nfc_outlined),
-                        label: LText('NFC'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.sell_outlined),
-                        label: LText('Метка'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.inventory_2_outlined),
-                        label: LText('Данные'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.print_outlined),
-                        label: LText('Spoolman'),
-                      ),
-                      NavigationRailDestination(
-                        icon: Icon(Icons.settings_outlined),
-                        label: LText('Настройки'),
-                      ),
-                    ],
-                  ),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: pages),
-                ],
-              );
-            },
+        actions: [
+          if (updates?.hasUpdate ?? false)
+            IconButton(
+              tooltip: context.tr('Доступно обновление'),
+              icon: const Icon(Icons.system_update),
+              onPressed: () => AppUpdatesPage.open(context),
+            ),
+          IconButton(
+            tooltip: context.tr('Настройки'),
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => SettingsPage.open(context),
           ),
-        ),
-        bottomNavigationBar: MediaQuery.sizeOf(context).width >= 720
-            ? null
-            : NavigationBar(
-                selectedIndex: index,
-                onDestinationSelected: (value) {
-                  context.read<AppState>().homeTab = value;
-                },
-                destinations: [
-                  NavigationDestination(
-                    icon: const Icon(Icons.nfc_outlined),
-                    selectedIcon: const Icon(Icons.nfc),
-                    label: t('NFC'),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.sell_outlined),
-                    selectedIcon: const Icon(Icons.sell),
-                    label: t('Метка'),
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.inventory_2_outlined),
-                    selectedIcon: const Icon(Icons.inventory_2),
-                    label: t('Данные'),
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.print_outlined),
-                    selectedIcon: Icon(Icons.print),
-                    label: 'Spoolman',
-                  ),
-                  NavigationDestination(
-                    icon: const Icon(Icons.settings_outlined),
-                    selectedIcon: const Icon(Icons.settings),
-                    label: t('Настройки'),
-                  ),
-                ],
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: VoList(
+          children: [
+            if (problem != null) ...[
+              Semantics(
+                liveRegion: true,
+                child: Row(
+                  children: [
+                    Expanded(child: LText(problem)),
+                    if (!nfc.isChecking && !nfc.isUnsupported)
+                      TextButton(
+                        onPressed: nfc.isBusy ? null : nfc.refresh,
+                        child: const LText('Проверить'),
+                      ),
+                  ],
+                ),
               ),
+              const SizedBox(height: 16),
+            ],
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 24,
+                ),
+              ),
+              onPressed: nfc.isAvailable && !nfc.isBusy
+                  ? () => readTag(context)
+                  : null,
+              icon: const Icon(Icons.nfc, size: 28),
+              label: const LText('Прочитать метку'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => startWrite(context),
+              icon: const Icon(Icons.edit_outlined),
+              label: const LText('Записать метку'),
+            ),
+            const SizedBox(height: 24),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: const LText('Сохранённые метки'),
+              subtitle: const LText('На телефоне · импорт .bin'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => RecordsPage.open(context),
+            ),
+            const Divider(),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.print_outlined),
+              title: const Text('Spoolman'),
+              subtitle: LText(
+                appState.moonrakerUrl.isEmpty
+                    ? 'Подключить принтер'
+                    : 'Найти катушку',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => SpoolmanPage.open(context),
+            ),
+            if (recent.isNotEmpty) ...[
+              const SizedBox(height: 28),
+              LText(
+                'Последние метки',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              for (final record in recent)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: RecordSwatch(record: record),
+                  title: Text(record.name),
+                  subtitle: Text(record.formatLabel),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => RecordDetailPage(record: record),
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }

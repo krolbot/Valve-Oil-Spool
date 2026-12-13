@@ -19,15 +19,17 @@ class QidiTagService {
   final NfcTagTransport transport;
 
   Future<QidiTagData> read([NfcOperation? operation]) {
-    return _withTag((info) async {
-      _requireClassic(info);
-      final blocks = await _readArea();
-      return QidiTagData.fromBlocks(
-        blocks[0],
-        nameField: Uint8List.fromList([...blocks[1], ...blocks[2]]),
-        uid: info.uid.isEmpty ? null : info.uid,
-      );
-    }, operation: operation);
+    return _withTag(readDetected, operation: operation);
+  }
+
+  Future<QidiTagData> readDetected(NfcTagInfo info) async {
+    _requireClassic(info);
+    final blocks = await _readArea();
+    return QidiTagData.fromBlocks(
+      blocks[0],
+      nameField: Uint8List.fromList([...blocks[1], ...blocks[2]]),
+      uid: info.uid.isEmpty ? null : info.uid,
+    );
   }
 
   Future<void> write(QidiTagData data, [NfcOperation? operation]) {
@@ -58,7 +60,11 @@ class QidiTagService {
 
   Future<List<Uint8List>> _readArea() async {
     final blocks = <Uint8List>[];
-    for (var block = qidiDataBlock; block <= qidiValveOilNameLastBlock; block++) {
+    for (
+      var block = qidiDataBlock;
+      block <= qidiValveOilNameLastBlock;
+      block++
+    ) {
       final value = await transport.readMifareBlock(
         block,
         Uint8List.fromList(qidiDefaultKeyA),
@@ -76,7 +82,8 @@ class QidiTagService {
   bool _isQidiArea(List<Uint8List> blocks) {
     final block = blocks[0];
     final names = Uint8List.fromList([...blocks[1], ...blocks[2]]);
-    final qidiBlock = _isBlank(block) ||
+    final qidiBlock =
+        _isBlank(block) ||
         isQidiLegacyBlock(block) ||
         isQidiValveOilBlock(block);
     final qidiNames =
@@ -101,11 +108,7 @@ class QidiTagService {
     NfcOperation? operation,
   }) async {
     try {
-      operation?.onWaitingCancel(transport.close);
-      final info = await _open(operation);
-      operation?.throwIfCancelled();
-      operation?.tagDetected();
-      return await action(info);
+      return await transport.withTag(operation, action);
     } on NfcWaitCancelledException {
       rethrow;
     } on NfcTagException {
@@ -121,20 +124,7 @@ class QidiTagService {
         'Проверьте, что это MIFARE Classic 1K, и держите метку у телефона. '
         'Ошибка: $error',
       );
-    } finally {
-      await transport.close();
     }
-  }
-
-  Future<NfcTagInfo> _open(NfcOperation? operation) {
-    final open = transport.open();
-    if (operation == null) return open;
-    return Future.any([
-      open,
-      operation.cancelled.then<NfcTagInfo>(
-        (_) => throw NfcWaitCancelledException(),
-      ),
-    ]);
   }
 
   bool _blockMatches(Uint8List actual, Uint8List expected) {

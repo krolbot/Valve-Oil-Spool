@@ -51,7 +51,7 @@ void main() {
         .setMockMethodCallHandler(packageInfoChannel, null);
   });
 
-  testWidgets('app starts on the NFC tab', (WidgetTester tester) async {
+  testWidgets('app starts with tag actions', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({
       'app_language': 'ru',
       'updates_automatic': false,
@@ -61,14 +61,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('VO Spool'), findsWidgets);
-    expect(find.text('Как пользоваться'), findsOneWidget);
-    expect(find.text('NFC'), findsWidgets);
-    expect(find.text('Метка'), findsOneWidget);
-    expect(find.text('Данные'), findsOneWidget);
-    expect(find.text('Настройки'), findsOneWidget);
+    expect(find.text('Прочитать метку'), findsOneWidget);
+    expect(find.text('Spoolman'), findsWidgets);
+    expect(find.text('Записать метку'), findsOneWidget);
+    expect(find.text('Сохранённые метки'), findsOneWidget);
+    expect(find.byTooltip('Настройки'), findsOneWidget);
   });
 
-  testWidgets('tag and settings tabs work without NFC', (
+  testWidgets('tag actions and settings work without NFC', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({
@@ -79,17 +79,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.tap(find.text('Метка'));
-    await tester.pump();
+    expect(find.text('Записать метку'), findsOneWidget);
+    expect(find.text('NFC не поддерживается'), findsWidgets);
 
-    expect(find.text('Чтение метки'), findsOneWidget);
-    expect(
-      find.text('NFC недоступен — чтение и запись метки выключены.'),
-      findsWidgets,
-    );
-
-    await tester.tap(find.text('Настройки'));
-    await tester.pump();
+    await tester.tap(find.byTooltip('Настройки'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Язык / Language'), findsOneWidget);
     expect(find.text('QIDI CFG не импортирован'), findsNothing);

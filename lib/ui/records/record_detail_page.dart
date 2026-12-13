@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
+
+import '../settings/settings_page.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,7 +12,8 @@ import 'package:provider/provider.dart';
 import '../../core/nfc/flutter_nfc_transport.dart';
 import '../../core/nfc/nfc_service.dart';
 import '../../app_state.dart';
-import '../../core/utils/byte_utils.dart';
+import '../spoolman/spoolman_page.dart';
+import '../tag/tag_review.dart';
 import '../../data/openspool/openspool_bin_codec.dart';
 import '../../data/openspool/openspool_data.dart';
 import '../../data/openspool/openspool_ntag.dart';
@@ -30,7 +32,18 @@ import '../widgets/vo_design.dart';
 import 'record_swatch.dart';
 
 class RecordDetailPage extends StatefulWidget {
-  const RecordDetailPage({required this.record, super.key});
+  const RecordDetailPage({required this.record, this.scannedUid, super.key});
+  final String? scannedUid;
+
+  static void afterSave(BuildContext context, TagRecord record, {String? uid}) {
+    if (ModalRoute.isCurrentOf(context) != true) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => RecordDetailPage(record: record, scannedUid: uid),
+      ),
+    );
+  }
 
   final TagRecord record;
 
@@ -52,9 +65,6 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     final nfcBusy = nfc.isBusy;
     final snapmaker = context.watch<SnapmakerStatusService>();
     final snapmakerBlocked = snapmaker.isBlocked;
-    final snapmakerHint = snapmaker.status == SnapmakerStatus.unknown
-        ? 'Snapmaker не проверен — откройте Настройки → Snapmaker U1 и нажмите «Проверить».'
-        : 'Snapmaker недоступен — проверьте подключение в Настройках.';
 
     return Scaffold(
       appBar: AppBar(
@@ -82,7 +92,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                 RecordSwatch(record: _record, size: 52),
                 const SizedBox(width: 14),
                 Expanded(
-                  child: LText(
+                  child: Text(
                     _record.name,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
@@ -99,88 +109,17 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               ),
               const SizedBox(height: 12),
             ],
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Chip(
-                    label: LText(
-                      _record.type == TagRecordType.qidi
-                          ? qidi?.isValveOil == true
-                                ? 'Valve Oil'
-                                : 'QIDI legacy'
-                          : 'OpenSpool ${_profileLabel()}',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  LText(
-                    'Создано: ${_formatDate(_record.createdAt)}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-              ),
+            LText(
+              _record.formatLabel,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            LText(
+              'Создано: ${_formatDate(_record.createdAt)}',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             if (qidi != null) ...[
-              const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!qidi.isValveOil) ...[
-                        _InfoRow(
-                          label: 'Материал',
-                          value:
-                              qidiMaterialById(
-                                qidi.materialId,
-                                _record.qidiModel ?? QidiPrinterModel.plus4,
-                              )?.name ??
-                              'ID ${qidi.materialId}',
-                        ),
-                        _InfoRow(
-                          label: 'Цвет',
-                          value:
-                              qidiColorById(qidi.colorId)?.name ??
-                              'ID ${qidi.colorId}',
-                        ),
-                        _InfoRow(
-                          label: 'Производитель',
-                          value:
-                              qidiManufacturerById(qidi.manufacturerId)?.name ??
-                              'ID ${qidi.manufacturerId}',
-                        ),
-                        ExpansionTile(
-                          title: const LText('Блок 4'),
-                          children: [
-                            SelectableText(
-                              bytesToHexSpace(qidi.rawBlock ?? qidi.toBlock()),
-                              style: const TextStyle(fontFamily: 'monospace'),
-                            ),
-                          ],
-                        ),
-                      ] else ...[
-                        _InfoRow(
-                          label: 'Материал',
-                          value: qidi.displayMaterial(),
-                        ),
-                        _InfoRow(
-                          label: 'Бренд',
-                          value: qidi.filamentId == null
-                              ? 'Valve Oil'
-                              : qidiValveOilById(qidi.filamentId!)?.brand ??
-                                    'Valve Oil',
-                        ),
-                        _InfoRow(
-                          label: 'Цвет',
-                          value: qidi.colors.map(qidiRgbHex).join(', '),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
+              const SizedBox(height: 16),
+              ClassicDetails(qidi, _record.qidiModel ?? QidiPrinterModel.plus4),
               const SizedBox(height: 16),
               if (!context.watch<AppState>().canWriteQidi(qidi)) ...[
                 const VoNotice('Включите «Старые метки QIDI» в настройках.'),
@@ -200,7 +139,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.nfc),
-                label: LText(_busy ? 'Записываю…' : 'Записать на метку'),
+                label: LText(_busy ? 'Записываю…' : 'Проверить и записать'),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -211,60 +150,11 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
             ],
             if (os != null) ...[
               const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _InfoRow(label: 'Метка', value: os.ntagType.label),
-                      _InfoRow(label: 'Бренд', value: os.brand ?? '—'),
-                      _InfoRow(label: 'Материал', value: os.type),
-                      _InfoRow(label: 'Подтип', value: os.subtype ?? '—'),
-                      _InfoRow(label: 'Цвет', value: os.colorHex),
-                      _InfoRow(
-                        label: 'Сопло',
-                        value: _tempRange(os.minTemp, os.maxTemp),
-                      ),
-                      _InfoRow(
-                        label: 'Стол',
-                        value: _tempRange(os.bedMinTemp, os.bedMaxTemp),
-                      ),
-                      if (os.alpha != null)
-                        _InfoRow(label: 'Alpha', value: os.alpha!),
-                      if (os.weight != null)
-                        _InfoRow(label: 'Вес', value: '${os.weight} г'),
-                      if (os.diameter != null)
-                        _InfoRow(label: 'Диаметр', value: '${os.diameter} мм'),
-                      if (os.additionalColorHexes.isNotEmpty)
-                        _InfoRow(
-                          label: 'Доп. цвета',
-                          value: os.additionalColorHexes.join(', '),
-                        ),
-                      const Divider(height: 24),
-                      ExpansionTile(
-                        title: const LText('JSON'),
-                        children: [
-                          SelectableText(
-                            const JsonEncoder.withIndent('  ').convert(
-                              os.toJson(
-                                profile:
-                                    _record.openspoolProfile ??
-                                    OpenSpoolProfile.standard,
-                                tier:
-                                    _record.openspoolTier ?? OpenSpoolTier.all,
-                              ),
-                            ),
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+              Text(os.ntagType.label),
+              NtagDetails(
+                os,
+                _record.openspoolProfile ?? OpenSpoolProfile.standard,
+                _record.openspoolTier ?? OpenSpoolTier.standard,
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -277,7 +167,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.nfc),
-                label: LText(_busy ? 'Записываю…' : 'Записать на метку'),
+                label: LText(_busy ? 'Записываю…' : 'Проверить и записать'),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -292,31 +182,34 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               if (_record.openspoolProfile == OpenSpoolProfile.u1) ...[
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
-                  onPressed: _busy || snapmakerBlocked ? null : _sendOpenSpool,
+                  onPressed: _busy
+                      ? null
+                      : snapmakerBlocked
+                      ? () => SettingsPage.open(context)
+                      : _sendOpenSpool,
                   icon: const Icon(Icons.print_outlined),
-                  label: const LText('Отправить на U1'),
+                  label: LText(
+                    snapmakerBlocked
+                        ? 'Настроить Snapmaker U1'
+                        : 'Отправить на U1',
+                  ),
                 ),
-                if (snapmakerBlocked) ...[
-                  const SizedBox(height: 4),
-                  LText(snapmakerHint, style: const TextStyle(fontSize: 12)),
-                ],
               ],
+            ],
+            if (widget.scannedUid case final uid?) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy
+                    ? null
+                    : () => SpoolmanPage.open(context, uid: uid),
+                icon: const Icon(Icons.search),
+                label: const LText('Найти катушку в Spoolman'),
+              ),
             ],
           ],
         ),
       ),
     );
-  }
-
-  String _profileLabel() {
-    return _record.openspoolProfile == OpenSpoolProfile.u1 ? 'U1' : 'Standard';
-  }
-
-  String _tempRange(int? min, int? max) {
-    if (min == null && max == null) {
-      return '—';
-    }
-    return '${min ?? '—'}–${max ?? '—'} °C';
   }
 
   Future<void> _rename() async {
@@ -409,6 +302,14 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     if (qidi == null) {
       return;
     }
+    if (!await confirmTagWrite(
+          context,
+          TagFormat.classic(qidi),
+          ClassicDetails(qidi, _record.qidiModel ?? QidiPrinterModel.plus4),
+        ) ||
+        !mounted) {
+      return;
+    }
     if (!context.read<AppState>().canWriteQidi(qidi)) {
       _message('Включите «Старые метки QIDI» в настройках.');
       return;
@@ -475,8 +376,23 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
   }
 
   Future<void> _writeOpenSpool() async {
-    final os = _record.openspoolData;
-    if (os == null) {
+    final saved = _record.openspoolData;
+    if (saved == null) return;
+    final profile = _record.openspoolProfile ?? OpenSpoolProfile.standard;
+    final os =
+        profile == OpenSpoolProfile.u1 && (saved.id?.trim().isEmpty ?? true)
+        ? saved.withId(newOpenSpoolTagId())
+        : saved;
+    if (!await confirmTagWrite(
+          context,
+          TagFormat.ntag(profile),
+          NtagDetails(
+            os,
+            profile,
+            _record.openspoolTier ?? OpenSpoolTier.standard,
+          ),
+        ) ||
+        !mounted) {
       return;
     }
     if (!context.read<NfcService>().isAvailable) {
@@ -488,7 +404,6 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     final repository = context.read<RecordRepository>();
     setState(() => _busy = true);
     try {
-      final profile = _record.openspoolProfile ?? OpenSpoolProfile.standard;
       final request = nfc.runExclusive(
         (operation) => OpenSpoolTagService(FlutterNfcTagTransport()).write(
           os,
@@ -502,7 +417,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
       if (!mounted) {
         return;
       }
-      if (result.data.id != os.id) {
+      if (result.data.id != saved.id) {
         await repository.updateOpenSpoolData(_record.id, result.data);
         if (!mounted) {
           return;
@@ -592,17 +507,5 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     String two(int value) => value.toString().padLeft(2, '0');
     return '${two(date.day)}.${two(date.month)}.${date.year} '
         '${two(date.hour)}:${two(date.minute)}';
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return VoDataRow(label: label, value: value);
   }
 }
