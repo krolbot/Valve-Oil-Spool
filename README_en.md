@@ -1,149 +1,73 @@
 # VO Spool
 
-## VO Spool — this fork
+Read and write filament tags with your phone's NFC: Valve Oil, OpenSpool and Snapmaker U1. Manage Spoolman inventory through Moonraker.
 
-Fork of [kompumaster/NFC-Spool](https://github.com/kompumaster/NFC-Spool)
-with **202 materials across 9 manufacturers**, manufacturer filtering,
-search, and RGB color selection for Valve Oil tags. Includes Anycubic,
-Bambu, Creality, Elegoo, Generic, HATCHBOX, Overture, Polymaker, and QIDI:
-the complete pinned Valve Oil catalog, not every brand on the market.
-
-[Download this fork's APK](https://github.com/krolbot/Valve-Oil-Spool/releases/latest).
-Installs alongside the original as **VO Spool**
-(`io.github.krolbot.vospool`), signed with its own persistent release key.
-The extended catalog requires Valve Oil; stock printer firmware acceptance
-is not guaranteed. Legacy QIDI remains a separate mode. MIFARE Classic
-support depends on the phone's NFC hardware.
-
-**[Русская версия](README.md)**
+[Download APK](https://github.com/krolbot/Valve-Oil-Spool/releases/latest) · [Русский](README.md)
 
 <p align="center">
-  <img src="logo/gen02.png" alt="VO Spool" width="220">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" alt="VO Spool" width="220">
 </p>
-
-Android app for reading and writing filament RFID tags with the phone's built-in NFC. No external RFID reader is required.
-
-Supported: QIDI, OpenSpool, Snapmaker U1, saved tags, and `.bin` import/export.
 
 ## Features
 
-- **QIDI**
-  - QIDI Plus 4 / Max 4 and QIDI Q2 models.
-  - MIFARE Classic 1K, block 4, key A `FFFFFFFFFFFF`.
-  - Built-in material, color, and manufacturer lists.
-  - QIDI CFG import for a custom material list.
-- **OpenSpool**
-  - NTAG215/216 NDEF JSON read and write.
-  - **OpenSpool Standard** and **Snapmaker U1** profiles.
-  - Basic / Standard / All (U1) data tiers, material presets, and color selection.
-  - U1 fields: subtype, alpha, bed temperatures, weight, diameter, extra colors.
-- **Saved tags**
-  - Explicit **Save to data** button.
-  - Automatic names, rename, and delete.
-  - Rewrite a tag from a saved record.
-  - `.bin` export and import with type detection by size.
-- **Snapmaker U1**
-  - Host/port configuration and HTTP connectivity check.
-  - ToolHead status.
-  - Send U1 OpenSpool data over Wi-Fi — **without NFC**.
-- **Interface**
-  - Russian and English.
-  - NFC availability check and tag handling hints.
-  - Last tab and selected tag options are remembered.
+- **Valve Oil:** material catalog, search by name and manufacturer, up to four colors per tag.
+- **OpenSpool and Snapmaker U1:** NTAG215/216 read/write and Wi-Fi sending to U1.
+- **Spoolman:** find and edit spools, link NFC tags and assign printer slots.
+- **Saved tags:** rewrite, rename, import and export `.bin` files.
+- **Legacy QIDI:** optional mode with CFG import, enabled in Settings.
+- Russian and English interface; app updates from GitHub Releases.
 
-## Requirements
+## Compatibility
 
-- Android phone with NFC.
-- QIDI: **MIFARE Classic 1K**.
-- OpenSpool / Snapmaker U1: **NTAG215** or **NTAG216**. NTAG213 is not supported.
-- For U1 sending: Snapmaker U1 on the same Wi-Fi network, HTTP port `7125` by default.
+- Android phone with NFC. Valve Oil and legacy QIDI require **MIFARE Classic 1K** support, which varies by phone.
+- The Valve Oil catalog requires Valve Oil printer firmware.
+- OpenSpool and Snapmaker U1 use **NTAG215** or **NTAG216**. NTAG213 and official RSA-signed Snapmaker tags are not supported.
+- Wi-Fi sending to Snapmaker U1 requires the phone and printer on the same network. The connection uses unauthenticated HTTP on port `7125` by default.
 
-## Usage
+## Write a tag
 
-1. Open the **NFC** tab and make sure NFC is enabled and available.
-2. Open the **Tag** tab and choose **QIDI**, **OpenSpool**, or **Snapmaker U1**.
-3. Tap **Read tag**, or fill in the fields and tap **Write tag**.
-4. Hold the tag against the back of the phone near the camera until the operation finishes.
-5. To keep the data, tap **Save to data**.
-6. The **Data** tab contains saved tags. You can rewrite, rename, delete, and export `.bin`.
-7. Use **Import .bin** in the Data tab. Supported sizes: QIDI 1024 bytes, NTAG215 540 bytes, NTAG216 924 bytes.
-8. For U1, open **Settings → Snapmaker U1**, set host/port, save, and tap **Check**.
+1. Open **Tag** and select a format, material and color.
+2. Tap **Write tag** and hold the tag against the phone's NFC antenna until writing finishes.
+3. **Save to data** adds the record to **Data** for reuse and export.
 
-Saving, saved tags, `.bin` import/export, and U1 sending work without tapping a tag.
+To read a tag, tap **Read tag**. Use **Data** to import `.bin` files.
+
+For Wi-Fi sending, set the address and port in **Settings → Snapmaker U1**. Send from the U1 form or a saved U1 record.
+
+## Spoolman
+
+Enter the printer's Moonraker address in **Spoolman**, for example `http://<printer-ip>:7125`. Moonraker must have its Spoolman integration configured.
+
+[Connection, NFC lookup and spool assignment](docs/spoolman.md).
 
 ## Formats
 
-### QIDI
+- **Valve Oil:** MIFARE Classic 1K, blocks 4–6. A `QF` material ID, one to four RGB colors and a name up to 28 UTF-8 bytes. [Catalog and tag layout](docs/valve_oil_catalog.md).
+- **Legacy QIDI:** block 4, `[material_id, color_id, manufacturer_id, 0, …]`. Writing clears blocks 5–6. [Enabling legacy mode and CFG](docs/legacy-qidi.md).
+- **OpenSpool:** NDEF with MIME `application/json`, `protocol: "openspool"`, `version: "1.0"`. The U1 profile adds subtype, alpha, temperatures, weight, diameter and extra colors.
+- **`.bin` dumps:** MIFARE Classic — 1024 bytes, NTAG215 — 540 bytes, NTAG216 — 924 bytes.
 
-- Tag: MIFARE Classic 1K.
-- **Valve Oil** (default): blocks 4–6. Block 4 stores a supported `QF` ID and
-  one to four RGB colors; blocks 5–6 store the UTF-8 material name. The branded catalog
-  has 202 entries. See [the catalog notes](docs/valve_oil_catalog.md).
-- **QIDI legacy**: block 4, 16 bytes, `[material_id, color_id,
-  manufacturer_id, 0, ... 0]`. Rewriting legacy clears blocks 5–6.
-- `.bin` dump: 1024 bytes; the QIDI area begins at offset `4 × 16 = 64`.
-- UID and trailer blocks are generated automatically when absent.
-
-### OpenSpool
-
-- Tags: NTAG215 (135 pages, 504 bytes) or NTAG216 (231 pages, 888 bytes).
-- CC: `E1 10 3E 00` for NTAG215, `E1 10 6D 00` for NTAG216.
-- NDEF record with MIME `application/json`.
-- JSON contains `protocol: "openspool"`, `version: "1.0"`, material, and color; U1 adds extended fields.
-- User data: pages 4–129 (NTAG215) or 4–225 (NTAG216).
-- `.bin` dump: 540 bytes (NTAG215) or 924 bytes (NTAG216).
-- NTAG213 is not supported.
-
-### QIDI CFG
-
-Text configuration with `[filaN]` sections and fields such as `filament`, `type`, `min_temp`, `max_temp`, `box_min_temp`, and `box_max_temp`. The imported list replaces the built-in list until CFG is reset.
-
-## Settings
-
-- **Language** — Russian or English.
-- **QIDI CFG** — import `.cfg` or reset to built-in lists.
-- **Snapmaker U1** — host, port, and ToolHead check.
-
-Manual editing of built-in material/manufacturer lists is not implemented yet.
-
-## Technology
-
-- Flutter / Dart, Material 3.
-- `flutter_nfc_kit` — NFC, MIFARE Classic, and raw NTAG commands.
-- `provider` — app state.
-- `shared_preferences` — settings.
-- `path_provider` — local record storage.
-- `file_picker` — file import/export.
-- `http` — Snapmaker U1 requests.
-- `url_launcher` — repository link.
-
-Data is stored locally. Network access is used only for the Snapmaker U1.
+Records and settings are stored on the phone. Network connections serve Spoolman, Snapmaker U1 and app updates.
 
 ## Build
 
-```powershell
+Flutter `3.50.3`, Java 17, Android SDK.
+
+```sh
 flutter pub get
-flutter analyze
-flutter test
 flutter build apk --release
 ```
 
-## Status and limitations
-
-- NFC transport tested on Xiaomi 13T Pro: MIFARE Classic and NTAG read/write.
-- Android only.
-- No external RFID reader or USB OTG.
-- Snapmaker U1 uses HTTP without authentication; phone and printer must be on the same network.
-- This is not an official QIDI, Snapmaker, or OpenSpool product.
+Release builds require signing credentials in `android/key.properties`. [APK builds and releases](docs/releases.md).
 
 ## Credits
 
-- [MIFARE Classic Tool](https://github.com/ikarus23/MifareClassicTool) — reference for MIFARE Classic via Android NFC.
-- [NFC Tools](https://www.wakdev.com/) — reference for raw NTAG commands.
-- [BoxRFID-Touch](https://github.com/TinkerBarn/BoxRFID-Touch) — QIDI/OpenSpool logic and formats.
-- [OpenSpool](https://github.com/spuder/openspool) — OpenSpool NDEF JSON specification.
-- [U1-RFID](https://github.com/DnG-Crafts/U1-RFID) — Snapmaker U1 OpenSpool format reference.
+- [NFC-Spool](https://github.com/kompumaster/NFC-Spool) — original application.
+- [Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil) — material catalog and tag format.
+- [BoxRFID-Touch](https://github.com/TinkerBarn/BoxRFID-Touch) — QIDI and OpenSpool formats.
+- [OpenSpool](https://github.com/spuder/openspool) and [U1-RFID](https://github.com/DnG-Crafts/U1-RFID) — tag specifications.
+- [MIFARE Classic Tool](https://github.com/ikarus23/MifareClassicTool) and [NFC Tools](https://www.wakdev.com/) — NFC references.
 
 ## License
 
-GNU General Public License v3.0. See [LICENSE](LICENSE).
+[GNU GPL v3.0](LICENSE).

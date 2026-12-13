@@ -46,9 +46,7 @@ class AtomicFileWriter {
       if (await temp.exists()) {
         try {
           await temp.delete();
-        } catch (_) {
-          // Best effort cleanup.
-        }
+        } catch (_) {}
       }
     }
   }
@@ -62,9 +60,7 @@ class AtomicFileWriter {
     if (await temp.exists()) {
       try {
         await temp.delete();
-      } catch (_) {
-        // Best effort cleanup.
-      }
+      } catch (_) {}
     }
     if (!await target.exists() && await backup.exists()) {
       await backup.rename(target.path);

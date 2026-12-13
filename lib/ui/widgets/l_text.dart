@@ -54,7 +54,6 @@ class LText extends StatelessWidget {
   }
 }
 
-/// Translate labels used by non-Text controls and event dialogs.
 extension LocalizedContext on BuildContext {
   String tr(String source) =>
       AppTranslations.translate(read<AppState>().language, source);

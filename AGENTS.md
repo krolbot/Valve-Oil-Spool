@@ -1,5 +1,4 @@
 # VO Spool
 
-- Do not write, add, restore or expand automated tests in this repository. This is an explicit project-owner rule and overrides generic testing guidance, including Ponytail.
-- Do not replace removed tests with scratch assertion scripts, test fixtures, emulator/UI automation or new CI test jobs. Apply the same restriction to delegated work.
-- Preserve application behavior, runtime security validation and required APK build/signing steps. Existing upstream tests are not permission to add agent-written tests.
+- Do not add, restore or expand automated tests, test fixtures, emulator drivers or test-only CI jobs. This also applies to temporary scripts and delegated work.
+- Keep documentation and comments concise: instructions, constraints and reasons that are not evident from the code. No work logs or implementation narration.

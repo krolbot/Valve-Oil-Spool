@@ -1,6 +1,4 @@
-/// Pinned Donkie/Spoolman v0.27.1 writable parameters. Read-only details are
-/// rendered generically from the server object so unknown future read fields are
-/// visible rather than discarded.
+/// Writable fields in Donkie/Spoolman v0.27.1.
 const Map<String, Set<String>> spoolmanWritableFields = {
   'spool': {
     'first_used',

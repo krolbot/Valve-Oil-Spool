@@ -25,9 +25,7 @@ class NfcTagException implements Exception {
   String toString() => message;
 }
 
-/// Low-level NFC transport. A session starts with [open] and must be closed
-/// with [close]. Implementations are intentionally small so the tag codecs can
-/// be tested without Android NFC hardware.
+/// Call [close] after each session opened with [open].
 abstract class NfcTagTransport {
   Future<NfcTagInfo> open({Duration timeout = const Duration(seconds: 20)});
 

@@ -58,7 +58,7 @@ class _ReadUidDialogState extends State<ReadUidDialog> {
       });
       if (mounted && !_cancelled) Navigator.pop(context, uid);
     } on NfcWaitCancelledException {
-      // Waiting was cancelled before a tag was detected.
+      // No error dialog on cancellation.
     } catch (error) {
       if (mounted && !_cancelled) {
         setState(
