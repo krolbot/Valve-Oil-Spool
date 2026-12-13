@@ -1,0 +1,3 @@
+- [x] 1. Inventory packages and official stable versions; update the supported dependency graph and any required callers.
+- [x] 2. Verify locked installation, analysis, full tests and application build; record upstream holdbacks.
+- [x] 3. Publish verified changes and read back the remote commit.

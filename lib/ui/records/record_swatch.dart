@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../data/qidi/qidi_data.dart';
 import '../../data/records/tag_record.dart';

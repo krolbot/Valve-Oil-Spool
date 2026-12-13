@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -42,6 +42,7 @@ http.Response response(Object? result) =>
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadDesignFonts);
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
   testWidgets('saved credentials stay bound to the normalized printer URL', (
@@ -271,7 +272,6 @@ void main() {
     testWidgets(
       'inventory, tag selection and shared editor render in ${language.name}',
       (tester) async {
-        await loadDesignFonts();
         final h = DesignHarness(
           tester,
           language: language,
