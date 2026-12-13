@@ -78,5 +78,6 @@ jobs:
           path: |
             build/app/outputs/androidTest-results/
             build/app/reports/
+            update-window.xml
           if-no-files-found: ignore
           retention-days: 7

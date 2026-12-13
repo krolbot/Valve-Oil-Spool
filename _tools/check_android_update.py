@@ -20,21 +20,27 @@ def instrument(method):
     assert re.search(r"OK \(\d+ tests?\)", output), "Android test did not pass"
 
 
-def confirm_installer():
+def tap_control(labels, packages):
+    labels = {label.lower() for label in labels}
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         adb("shell", "uiautomator", "dump", "/sdcard/update-window.xml")
-        root = ET.fromstring(adb("shell", "cat", "/sdcard/update-window.xml"))
+        xml = adb("shell", "cat", "/sdcard/update-window.xml")
+        Path("update-window.xml").write_text(xml)
+        root = ET.fromstring(xml)
         for node in root.iter("node"):
-            if (node.get("text", "").lower() in {"install", "update"}
-                    and "packageinstaller" in node.get("package", "")
-                    and node.get("enabled") == "true"):
-                x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.attrib["bounds"]))
+            text = node.get("text", "").strip().lower()
+            description = node.get("content-desc", "").strip().lower()
+            if ((text in labels or description in labels)
+                    and node.get("package") in packages and node.get("enabled") == "true"):
+                x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.attrib["bounds"]))
+                if x1 < 0 or y1 < 0 or x2 <= x1 or y2 <= y1:
+                    continue
                 adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
                 return
         time.sleep(1)
-    raise AssertionError("Expected system installer confirmation did not appear")
-
+    print(xml, flush=True)
+    raise AssertionError(f"Expected control {labels} did not appear in {packages}")
 
 def main():
     devices = adb("shell", "getprop", "ro.kernel.qemu").strip()
@@ -66,8 +72,16 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     instrument(PACKAGE + ".UpdateHandoffTest#deniedPermissionRemainsRetryable")
     adb("shell", "appops", "set", PACKAGE, "REQUEST_INSTALL_PACKAGES", "allow")
-    instrument(PACKAGE + ".UpdateHandoffTest#openVerifiedInstaller")
-    confirm_installer()
+    instrument(PACKAGE + ".UpdateHandoffTest#prepareVerifiedInstaller")
+    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
+    tap_control({"Update available", "Доступно обновление"}, {PACKAGE})
+    install_labels = {"Install update", "Установить обновление"}
+    installers = {"com.android.packageinstaller", "com.google.android.packageinstaller",
+                  "com.android.permissioncontroller", "com.google.android.permissioncontroller"}
+    tap_control(install_labels, {PACKAGE})
+    tap_control({"Cancel", "Отмена"}, installers)
+    tap_control(install_labels, {PACKAGE})
+    tap_control({"Install", "Update", "Установить", "Обновить"}, installers)
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         if re.search(r"versionCode=11\b", adb("shell", "dumpsys", "package", PACKAGE)):

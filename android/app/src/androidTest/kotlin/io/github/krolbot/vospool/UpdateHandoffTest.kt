@@ -171,15 +171,12 @@ class UpdateHandoffTest {
     }
 
     @Test
-    fun openVerifiedInstaller() {
+    fun prepareVerifiedInstaller() {
         stage()
         marker.writeText("{\"record\":\"keep-me\"}")
-        val updater = AppUpdater(context)
-        assertEquals("ready", updater.status()["phase"])
-        val scenario = ActivityScenario.launch(MainActivity::class.java)
-        val result = await { callback -> scenario.onActivity { updater.install(it, callback) } }
-        assertEquals("ready", result["phase"])
-        // The external CI driver confirms the system prompt after instrumentation exits.
+        assertEquals("ready", AppUpdater(context).status()["phase"])
+        // The external driver launches the normal app, not an instrumented Activity,
+        // and clicks the production Flutter controls before confirming Android's prompt.
     }
 
     @Test
