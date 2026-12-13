@@ -170,42 +170,6 @@ abstract final class VoDesign {
           ),
         ),
       ),
-      tabBarTheme: const TabBarThemeData(
-        labelColor: amber,
-        unselectedLabelColor: secondary,
-        indicatorColor: amber,
-        dividerColor: line,
-        indicatorSize: TabBarIndicatorSize.tab,
-        labelStyle: TextStyle(
-          fontFamily: 'Montserrat',
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: page,
-        indicatorColor: scheme.primaryContainer,
-        height: 76,
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            fontFamily: 'Montserrat',
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: states.contains(WidgetState.selected) ? amber : secondary,
-          ),
-        ),
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            color: states.contains(WidgetState.selected) ? amber : secondary,
-          ),
-        ),
-      ),
-      navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: page,
-        indicatorColor: scheme.primaryContainer,
-        selectedIconTheme: const IconThemeData(color: amber),
-        selectedLabelTextStyle: const TextStyle(color: amber),
-        unselectedLabelTextStyle: const TextStyle(color: secondary),
-      ),
       dialogTheme: DialogThemeData(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,

@@ -14,11 +14,21 @@ import '../../data/qidi/qidi_data.dart';
 import '../../data/qidi/qidi_lists_store.dart';
 import '../../l10n/app_translations.dart';
 import '../snapmaker/snapmaker_section.dart';
+import '../spoolman/spoolman_page.dart';
 import '../widgets/l_text.dart';
 import '../widgets/vo_design.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
+  static Future<void> open(BuildContext context) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const LText('Настройки')),
+        body: const SafeArea(top: false, child: SettingsPage()),
+      ),
+    ),
+  );
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -45,8 +55,6 @@ class _SettingsPageState extends State<SettingsPage> {
 
     return VoList(
       children: [
-        LText('Настройки', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
         DropdownButtonFormField<AppLanguage>(
           isExpanded: true,
           key: ValueKey('settings-language-${app.language.name}'),
@@ -73,7 +81,7 @@ class _SettingsPageState extends State<SettingsPage> {
             app.moonrakerUrl.isEmpty ? 'Подключить принтер' : app.moonrakerUrl,
           ),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => app.homeTab = 3,
+          onTap: () => SpoolmanPage.open(context),
         ),
         const SizedBox(height: 16),
         SwitchListTile(
@@ -203,7 +211,9 @@ class _SettingsPageState extends State<SettingsPage> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.system_update),
             title: const LText('Обновления приложения'),
-            subtitle: updates.hasUpdate ? const LText('Доступна новая версия.') : null,
+            subtitle: updates.hasUpdate
+                ? const LText('Доступна новая версия.')
+                : null,
             trailing: const Icon(Icons.chevron_right),
             onTap: () => AppUpdatesPage.open(context),
           ),

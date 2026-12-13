@@ -1,0 +1,187 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../app_state.dart';
+import '../../core/nfc/flutter_nfc_transport.dart';
+import '../../core/nfc/nfc_service.dart';
+import '../../core/nfc/nfc_tag_transport.dart';
+import '../../data/openspool/openspool_data.dart';
+import '../../data/openspool/openspool_ntag.dart';
+import '../../data/records/record_repository.dart';
+import '../../data/snapmaker/snapmaker_models.dart';
+import '../../services/snapmaker_status_service.dart';
+import '../../services/tag_scan.dart';
+import '../nfc/nfc_wait_dialog.dart';
+import '../records/record_detail_page.dart';
+import '../settings/settings_page.dart';
+import '../snapmaker/snapmaker_send_dialog.dart';
+import '../spoolman/spoolman_page.dart';
+import '../widgets/l_text.dart';
+import '../widgets/vo_design.dart';
+import 'tag_review.dart';
+import 'write_tag.dart';
+
+Future<TagScan?> _scan(BuildContext context) async {
+  final nfc = context.read<NfcService>();
+  if (nfc.isBusy || !nfc.isAvailable) return null;
+  final request = nfc.runExclusive(
+    (operation) => TagScan.read(FlutterNfcTagTransport(), operation),
+  );
+  final dialog = showNfcWaitDialog(context, nfc);
+  try {
+    return await request;
+  } on NfcWaitCancelledException {
+    return null;
+  } on NfcTagException catch (error) {
+    return UnreadableTag(null, error.message);
+  } catch (_) {
+    return const UnreadableTag(
+      null,
+      'Не удалось начать чтение. Проверьте NFC и повторите.',
+    );
+  } finally {
+    await dialog;
+  }
+}
+
+Future<void> readTag(BuildContext context) async {
+  final scan = await _scan(context);
+  if (scan == null ||
+      !context.mounted ||
+      ModalRoute.isCurrentOf(context) != true) {
+    return;
+  }
+  await Navigator.push(
+    context,
+    MaterialPageRoute<void>(builder: (_) => _ScanResult(scan)),
+  );
+}
+
+class _ScanResult extends StatefulWidget {
+  const _ScanResult(this.scan);
+  final TagScan scan;
+  @override
+  State<_ScanResult> createState() => _ScanResultState();
+}
+
+class _ScanResultState extends State<_ScanResult> {
+  late TagScan scan = widget.scan;
+  bool saving = false;
+
+  Future<void> _save() async {
+    final store = context.read<RecordRepository>();
+    final model = context.read<AppState>().qidiModel;
+    setState(() => saving = true);
+    try {
+      final record = await switch (scan) {
+        ClassicScan(:final data) => store.saveQidi(model: model, data: data),
+        NtagScan(:final data) => store.saveOpenSpool(
+          data: data,
+          profile: data.detectedProfile ?? OpenSpoolProfile.standard,
+          tier: data.detectedTier ?? OpenSpoolTier.standard,
+        ),
+        UnreadableTag() => throw StateError('No tag data'),
+      };
+      if (mounted) RecordDetailPage.afterSave(context, record, uid: scan.uid);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: LText('Не удалось сохранить запись: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nfc = context.watch<NfcService>();
+    final model = context.watch<AppState>().qidiModel;
+    final uid = scan.uid;
+    final os = scan is NtagScan ? (scan as NtagScan).data : null;
+    final profile = os?.detectedProfile ?? OpenSpoolProfile.standard;
+    final format = switch (scan) {
+      ClassicScan(:final data) => TagFormat.classic(data),
+      NtagScan() => TagFormat.ntag(profile),
+      UnreadableTag() => null,
+    };
+    final blocked = context.watch<SnapmakerStatusService>().isBlocked;
+    return Scaffold(
+      appBar: AppBar(title: LText(format?.label ?? 'Чтение метки')),
+      body: SafeArea(
+        top: false,
+        child: VoList(
+          key: ObjectKey(scan),
+          children: [
+            if (scan case ClassicScan(:final data)) ClassicDetails(data, model),
+            if (os != null)
+              NtagDetails(
+                os,
+                profile,
+                os.detectedTier ?? OpenSpoolTier.standard,
+              ),
+            if (scan case UnreadableTag(:final message))
+              VoNotice(message, error: true),
+            if (uid != null)
+              SelectableText(
+                '${os == null ? '' : '${os.ntagType.label} · '}UID $uid',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            const SizedBox(height: 20),
+            if (format != null) ...[
+              FilledButton.icon(
+                onPressed: saving ? null : _save,
+                icon: const Icon(Icons.save_outlined),
+                label: const LText('Сохранить на телефоне'),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (uid != null) ...[
+              OutlinedButton.icon(
+                onPressed: saving
+                    ? null
+                    : () => SpoolmanPage.open(context, uid: uid),
+                icon: const Icon(Icons.search),
+                label: const LText('Найти катушку в Spoolman'),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (os != null && profile == OpenSpoolProfile.u1)
+              OutlinedButton.icon(
+                onPressed: saving
+                    ? null
+                    : blocked
+                    ? () => SettingsPage.open(context)
+                    : () => showSnapmakerSendDialog(
+                        context,
+                        SnapmakerTagPayload.fromOpenSpool(os),
+                      ),
+                icon: const Icon(Icons.print_outlined),
+                label: LText(
+                  blocked ? 'Настроить Snapmaker U1' : 'Отправить на U1',
+                ),
+              ),
+            if (format == null && uid != null)
+              OutlinedButton(
+                onPressed: () => startWrite(context),
+                child: const LText('Записать метку'),
+              ),
+            TextButton.icon(
+              onPressed: saving || nfc.isBusy || !nfc.isAvailable
+                  ? null
+                  : () async {
+                      final next = await _scan(context);
+                      if (next != null && mounted) setState(() => scan = next);
+                    },
+              icon: const Icon(Icons.nfc),
+              label: LText(
+                format == null ? 'Повторить' : 'Прочитать другую метку',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

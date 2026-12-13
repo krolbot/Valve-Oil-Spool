@@ -14,9 +14,19 @@ import '../../data/records/tag_record.dart';
 import '../../l10n/app_translations.dart';
 import 'record_detail_page.dart';
 import 'record_swatch.dart';
+import '../tag/write_tag.dart';
 
 class RecordsPage extends StatefulWidget {
   const RecordsPage({super.key});
+  static Future<void> open(BuildContext context) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: const LText('Сохранённые метки')),
+        body: const SafeArea(top: false, child: RecordsPage()),
+      ),
+    ),
+  );
 
   @override
   State<RecordsPage> createState() => _RecordsPageState();
@@ -54,72 +64,51 @@ class _RecordsPageState extends State<RecordsPage> {
             ),
           );
         }
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        final records = repository.records;
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          itemCount: records.isEmpty ? 2 : records.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return OutlinedButton.icon(
+                onPressed: _importing ? null : () => _importBin(repository),
+                icon: _importing
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.file_open_outlined),
+                label: const LText('Импорт .bin'),
+              );
+            }
+            if (records.isEmpty) {
+              return Column(
                 children: [
-                  LText(
-                    'Сохранённые метки',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: _importing
-                          ? null
-                          : () => _importBin(repository),
-                      icon: _importing
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.file_open_outlined),
-                      label: const LText('Импорт .bin'),
-                    ),
+                  const SizedBox(height: 40),
+                  const LText('Пока нет сохранённых меток'),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () => startWrite(context),
+                    child: const LText('Создать метку'),
                   ),
                 ],
+              );
+            }
+            final record = records[index - 1];
+            return ListTile(
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              leading: RecordSwatch(record: record),
+              title: Text(record.name),
+              subtitle: Text(record.formatLabel),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => RecordDetailPage(record: record),
+                ),
               ),
-            ),
-            Expanded(
-              child: repository.records.isEmpty
-                  ? const _EmptyRecords()
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemCount: repository.records.length,
-                      itemBuilder: (context, index) {
-                        final record = repository.records[index];
-                        return ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 10,
-                          ),
-                          leading: RecordSwatch(record: record),
-                          title: LText(record.name),
-                          subtitle: LText(switch (record.type) {
-                            TagRecordType.qidi =>
-                              record.qidiData?.isValveOil == true
-                                  ? 'Valve Oil'
-                                  : 'QIDI legacy',
-                            TagRecordType.openspool =>
-                              record.openspoolProfile == OpenSpoolProfile.u1
-                                  ? 'Snapmaker U1'
-                                  : 'OpenSpool',
-                          }),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => RecordDetailPage(record: record),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
+            );
+          },
         );
       },
     );
@@ -128,8 +117,6 @@ class _RecordsPageState extends State<RecordsPage> {
   Future<void> _importBin(RecordRepository repository) async {
     final appState = context.read<AppState>();
     final model = appState.qidiModel;
-    final profile = appState.openspoolProfile;
-    final tier = appState.openspoolTier;
     final language = appState.language;
     setState(() => _importing = true);
     try {
@@ -151,8 +138,8 @@ class _RecordsPageState extends State<RecordsPage> {
         final data = OpenSpoolBinCodec.decode(bytes);
         record = await repository.saveOpenSpool(
           data: data,
-          profile: data.detectedProfile ?? profile,
-          tier: data.detectedTier ?? tier,
+          profile: data.detectedProfile ?? OpenSpoolProfile.standard,
+          tier: data.detectedTier ?? OpenSpoolTier.standard,
         );
       } else {
         throw ArgumentError(
@@ -164,7 +151,12 @@ class _RecordsPageState extends State<RecordsPage> {
       if (!mounted) {
         return;
       }
-      _message('Импортировано: ${record.name}');
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => RecordDetailPage(record: record),
+        ),
+      );
     } catch (e) {
       if (mounted) {
         _message('Не удалось импортировать .bin: $e');
@@ -180,43 +172,5 @@ class _RecordsPageState extends State<RecordsPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: LText(text)));
-  }
-}
-
-class _EmptyRecords extends StatelessWidget {
-  const _EmptyRecords();
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.inventory_2_outlined, size: 56),
-            const SizedBox(height: 16),
-            LText(
-              'Пока нет сохранённых меток',
-              style: Theme.of(context).textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            const LText(
-              'Прочитайте метку или создайте новую на вкладке «Метка» '
-              'и нажмите «Сохранить в данные». Также можно импортировать '
-              'совместимый .bin.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: () => context.read<AppState>().homeTab = 1,
-              icon: const Icon(Icons.sell_outlined),
-              label: const LText('Открыть метку'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

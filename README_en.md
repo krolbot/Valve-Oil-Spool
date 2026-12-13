@@ -24,13 +24,13 @@ Read and write filament tags with your phone's NFC: Valve Oil, OpenSpool and Sna
 - OpenSpool and Snapmaker U1 use **NTAG215** or **NTAG216**. NTAG213 and official RSA-signed Snapmaker tags are not supported.
 - Wi-Fi sending to Snapmaker U1 requires the phone and printer on the same network. The connection uses unauthenticated HTTP on port `7125` by default.
 
-## Write a tag
+## Tags
 
-1. Open **Tag** and select a format, material and color.
-2. Tap **Write tag** and hold the tag against the phone's NFC antenna until writing finishes.
-3. **Save to data** adds the record to **Data** for reuse and export.
+**Read tag** — hold the tag against the phone. VO Spool detects the format. Save the result or find the spool in Spoolman without scanning again.
 
-To read a tag, tap **Read tag**. Use **Data** to import `.bin` files.
+**Write tag** — choose the format, material and color. Tap **Review and write**, check the data and confirm. Hold the tag in place until verification finishes.
+
+**Save on phone** works without NFC. Open **Saved tags** to write another tag or import and export `.bin` files.
 
 For Wi-Fi sending, set the address and port in **Settings → Snapmaker U1**. Send from the U1 form or a saved U1 record.
 

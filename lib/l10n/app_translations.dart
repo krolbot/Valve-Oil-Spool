@@ -71,6 +71,28 @@ class AppTranslations {
   };
 
   static const Map<String, String> _en = {
+    'Включите NFC в настройках Android.': 'Turn on NFC in Android settings.',
+    'На телефоне · импорт .bin': 'On this phone · import .bin',
+    'Найти катушку': 'Find a spool',
+    'Последние метки': 'Recent tags',
+    'Создать метку': 'Create tag',
+    'Найти по считанной метке': 'Find by scanned tag',
+    'На метке нет данных Valve Oil или QIDI.': 'No Valve Oil or QIDI data on this tag.',
+    'Этот тип метки не поддерживается.': 'This tag type is not supported.',
+    'На метке нет данных OpenSpool или Snapmaker U1.': 'No OpenSpool or Snapmaker U1 data on this tag.',
+    'Не удалось прочитать данные. Держите метку у телефона до окончания чтения.': 'Could not read the data. Hold the tag against the phone until reading finishes.',
+    'Не удалось начать чтение. Проверьте NFC и повторите.': 'Could not start reading. Check NFC and try again.',
+    'Сохранить на телефоне': 'Save on phone',
+    'Проверить и записать': 'Review and write',
+    'Данные на метке будут заменены.': 'This will replace the data on the tag.',
+    'Найти катушку в Spoolman': 'Find spool in Spoolman',
+    'Прочитать другую метку': 'Read another tag',
+    'Настроить Snapmaker U1': 'Set up Snapmaker U1',
+    'Температура и параметры катушки': 'Temperature and spool details',
+    'Проверьте диапазон температур.': 'Check the temperature range.',
+    'Укажите вес и диаметр больше нуля.': 'Weight and diameter must be above zero.',
+    'Введите цвета в формате #RRGGBB через запятую.': 'Enter comma-separated #RRGGBB colors.',
+    'Профиль': 'Profile',
     'Обновления приложения': 'App updates',
     'Доступно обновление': 'Update available',
     'Проверьте наличие новой версии.': 'Check for a newer version.',
@@ -117,8 +139,8 @@ class AppTranslations {
     'Данные метки': 'Tag data',
     'Не удалось загрузить сохранённые метки. Файл не изменён.':
         'Could not load saved tags. The file has not been changed.',
-    'Не удалось прочитать сохранённые метки. Откройте «Данные» и повторите загрузку.':
-        'Could not read saved tags. Open Data and retry loading.',
+    'Не удалось прочитать сохранённые метки. Откройте «Сохранённые метки» и повторите загрузку.':
+        'Could not read saved tags. Open Saved tags and retry loading.',
     'Не удалось загрузить настройки приложения.':
         'Could not load app settings.',
     'Не удалось загрузить QIDI CFG.': 'Could not load QIDI CFG.',
@@ -341,8 +363,6 @@ class AppTranslations {
     "Запрос к Moonraker не выполнен.": "Moonraker request failed.",
 
     'Метки филамента': 'Filament tags',
-    'Открыть метку': 'Open tag',
-    'Выберите формат, нажмите «Прочитать метку» или «Записать метку» и приложите метку к NFC-антенне телефона.': 'Choose a format, tap “Read tag” or “Write tag”, then hold the tag against the phone’s NFC antenna.',
     'Температура сопла': 'Nozzle temperature',
     'Катушка': 'Spool',
     'Сохранённая метка': 'Saved tag',
@@ -378,12 +398,6 @@ class AppTranslations {
     'Выполняется NFC-операция': 'NFC operation in progress',
     'Держите метку до завершения операции.':
         'Hold the tag until the operation finishes.',
-    'Как пользоваться': 'How to use',
-    'Откройте вкладку «Метка» и выберите QIDI, OpenSpool или Snapmaker U1.':
-        'Open the “Tag” tab and choose QIDI, OpenSpool, or Snapmaker U1.',
-    'Нажмите «Прочитать метку» или «Записать метку».':
-        'Tap “Read tag” or “Write tag”.',
-    'Приложите метку к задней панели телефона рядом с камерой и держите до завершения операции.': 'Hold the tag against the back of the phone near the camera until the operation finishes.',
     'Поддерживаемые метки': 'Supported tags',
     'NTAG215 или NTAG216. NTAG213 не поддерживается.':
         'NTAG215 or NTAG216. NTAG213 is not supported.',
@@ -408,7 +422,6 @@ class AppTranslations {
     'NTAG вернул неполный заголовок.': 'NTAG returned an incomplete header.',
     'Не удалось аутентифицировать сектор ': 'Could not authenticate sector ',
     'Не удалось открыть ссылку': 'Could not open the link',
-    'Нажмите «Назад» ещё раз для выхода': 'Press Back again to exit',
     'Порт должен быть числом': 'Port must be a number',
     'Метка': 'Tag',
     'Данные': 'Data',
@@ -447,7 +460,6 @@ class AppTranslations {
     'Предпросмотр блока 4': 'Block 4 preview',
     'Записать метку': 'Write tag',
     'Записываю…': 'Writing…',
-    'Сохранить в данные': 'Save to data',
     'Новая метка': 'New tag',
     'Прочитано': 'Read result',
     'Блок 4': 'Block 4',
@@ -489,7 +501,6 @@ class AppTranslations {
     'Сохранённые метки': 'Saved tags',
     'Импорт .bin': 'Import .bin',
     'Пока нет сохранённых меток': 'No saved tags yet',
-    'Прочитайте метку или создайте новую на вкладке «Метка» и нажмите «Сохранить в данные». Также можно импортировать совместимый .bin.': 'Read or create a tag on the “Tag” tab and tap “Save to data”. You can also import a compatible .bin.',
     'Имя записи': 'Record name',
     'Отмена': 'Cancel',
     'Сохранить': 'Save',

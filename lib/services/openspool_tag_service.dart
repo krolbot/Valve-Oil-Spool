@@ -102,16 +102,18 @@ class OpenSpoolTagService {
   }
 
   Future<OpenSpoolTagData> read([NfcOperation? operation]) {
-    return _withTag((info) async {
-      _requireNtag(info);
-      final layout = await _detectLayout();
-      final header = await _readHeader();
-      final userArea = await _readUserArea(layout);
-      final data = OpenSpoolNdefCodec.parse(userArea);
-      return data
-          .withNtagType(layout.type)
-          .withUid(Uint8List.fromList(header.sublist(0, 7)));
-    }, operation: operation);
+    return _withTag(readDetected, operation: operation);
+  }
+
+  Future<OpenSpoolTagData> readDetected(NfcTagInfo info) async {
+    _requireNtag(info);
+    final layout = await _detectLayout();
+    final header = await _readHeader();
+    final userArea = await _readUserArea(layout);
+    final data = OpenSpoolNdefCodec.parse(userArea);
+    return data
+        .withNtagType(layout.type)
+        .withUid(Uint8List.fromList(header.sublist(0, 7)));
   }
 
   Future<OpenSpoolWriteResult> write(
@@ -183,11 +185,7 @@ class OpenSpoolTagService {
     NfcOperation? operation,
   }) async {
     try {
-      operation?.onWaitingCancel(transport.close);
-      final info = await _open(operation);
-      operation?.throwIfCancelled();
-      operation?.tagDetected();
-      return await action(info);
+      return await transport.withTag(operation, action);
     } on NfcWaitCancelledException {
       rethrow;
     } on NfcTagException {
@@ -203,20 +201,7 @@ class OpenSpoolTagService {
         'Проверьте, что это NTAG215/216, и держите метку у телефона. '
         'Ошибка: $error',
       );
-    } finally {
-      await transport.close();
     }
-  }
-
-  Future<NfcTagInfo> _open(NfcOperation? operation) {
-    final open = transport.open();
-    if (operation == null) return open;
-    return Future.any([
-      open,
-      operation.cancelled.then<NfcTagInfo>(
-        (_) => throw NfcWaitCancelledException(),
-      ),
-    ]);
   }
 
   static String _hex(List<int> bytes) {
