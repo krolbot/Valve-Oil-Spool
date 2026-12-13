@@ -1,328 +1,200 @@
-import 'dart:convert';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_state.dart';
+import '../../data/snapmaker/snapmaker_settings.dart';
 import '../../services/app_update_controller.dart';
-import 'app_updates_page.dart';
-import '../../data/openspool/openspool_data.dart';
-import '../../data/qidi/qidi_data.dart';
-import '../../data/qidi/qidi_lists_store.dart';
-import '../../l10n/app_translations.dart';
-import '../snapmaker/snapmaker_section.dart';
-import '../spoolman/spoolman_page.dart';
+import '../snapmaker/snapmaker_settings_page.dart';
+import '../spoolman/spoolman_connection.dart';
 import '../widgets/l_text.dart';
 import '../widgets/vo_design.dart';
+import 'app_updates_page.dart';
+import 'legacy_qidi_page.dart';
 
-class SettingsPage extends StatefulWidget {
+class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
+
   static Future<void> open(BuildContext context) => Navigator.push(
     context,
-    MaterialPageRoute<void>(
-      builder: (_) => Scaffold(
-        appBar: AppBar(title: const LText('Настройки')),
-        body: const SafeArea(top: false, child: SettingsPage()),
-      ),
-    ),
+    MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
   );
-
-  @override
-  State<SettingsPage> createState() => _SettingsPageState();
-}
-
-class _SettingsPageState extends State<SettingsPage> {
-  bool _cfgBusy = false;
-  late final Future<String> _versionFuture = _loadVersion();
-
-  Future<String> _loadVersion() async {
-    try {
-      final info = await PackageInfo.fromPlatform();
-      return info.version;
-    } catch (_) {
-      return '—';
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final lists = context.watch<QidiListsStore>();
-    final updates = context.watch<AppUpdateController?>();
-
-    return VoList(
-      children: [
-        DropdownButtonFormField<AppLanguage>(
-          isExpanded: true,
-          key: ValueKey('settings-language-${app.language.name}'),
-          initialValue: app.language,
-          decoration: const InputDecoration(
-            label: LText('Язык / Language'),
-            border: OutlineInputBorder(),
-          ),
-          items: const [
-            DropdownMenuItem(value: AppLanguage.ru, child: LText('Русский')),
-            DropdownMenuItem(value: AppLanguage.en, child: LText('English')),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              context.read<AppState>().language = value;
-            }
-          },
-        ),
-        const SizedBox(height: 28),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const LText('Spoolman'),
-          subtitle: LText(
-            app.moonrakerUrl.isEmpty ? 'Подключить принтер' : app.moonrakerUrl,
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => SpoolmanPage.open(context),
-        ),
-        const SizedBox(height: 16),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const LText('Старые метки QIDI'),
-          value: app.legacyQidiEnabled,
-          onChanged: (value) => app.legacyQidiEnabled = value,
-        ),
-        if (app.legacyQidiEnabled && !lists.isLoaded)
-          const Center(child: CircularProgressIndicator()),
-        if (app.legacyQidiEnabled && lists.loadFailed) ...[
-          const LText('Не удалось загрузить QIDI CFG.'),
-          TextButton(
-            onPressed: lists.retryLoad,
-            child: const LText('Повторить'),
-          ),
-        ],
-        if (app.legacyQidiEnabled && lists.isLoaded && !lists.loadFailed) ...[
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.list_alt),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: LText(
-                          lists.hasCfg
-                              ? 'QIDI CFG: ${lists.cfgName ?? 'импортирован'}'
-                              : 'QIDI CFG не импортирован',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  LText(
-                    lists.hasCfg
-                        ? 'Списки материалов заблокированы: '
-                              '${lists.slots.where((slot) => slot.isActive).length} '
-                              'активных слотов.'
-                        : 'Можно импортировать officiall_filas_list.cfg с принтера.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton.tonalIcon(
-                        onPressed: _cfgBusy ? null : _importCfg,
-                        icon: _cfgBusy
-                            ? const SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.file_open_outlined),
-                        label: const LText('Импорт .cfg'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _cfgBusy || !lists.hasCfg ? null : _clearCfg,
-                        icon: const Icon(Icons.restart_alt),
-                        label: const LText('Сбросить'),
-                      ),
-                    ],
-                  ),
-                ],
+    final printer = context.watch<SnapmakerSettingsStore>();
+    final updates = context.watch<AppUpdateController>();
+    final moonraker = Uri.tryParse(app.moonrakerUrl)?.host ?? '';
+    final heading = Theme.of(context).textTheme.titleSmall
+        ?.copyWith(color: VoDesign.amber);
+    return Scaffold(
+      appBar: AppBar(title: const LText('Настройки')),
+      body: SafeArea(
+        top: false,
+        child: VoList(
+          children: [
+            LText('Подключения', style: heading),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: const Text('Spoolman'),
+              subtitle: moonraker.isEmpty
+                  ? const LText('Настроить Moonraker')
+                  : Text(moonraker),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => SpoolmanConnection.open(context),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.print_outlined),
+              title: const Text('Snapmaker U1'),
+              subtitle: printer.configured
+                  ? Text('${printer.host}:${printer.port}')
+                  : const LText('Настроить отправку по Wi-Fi'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => SnapmakerSettingsPage.open(context),
+            ),
+            const Divider(height: 32),
+            LText('Метки', style: heading),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.nfc),
+              title: const LText('Старые метки QIDI'),
+              subtitle: LText(
+                app.legacyQidiEnabled ? 'Запись разрешена' : 'Только чтение',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => LegacyQidiPage.open(context),
+            ),
+            const Divider(height: 32),
+            LText('Приложение', style: heading),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.language),
+              title: const LText('Язык / Language'),
+              subtitle: Text(_languageName(app.language)),
+              trailing: const Icon(Icons.expand_more),
+              onTap: app.savingLanguage
+                  ? null
+                  : () => _chooseLanguage(context, app),
+            ),
+            if (app.languageSaveFailed)
+              const VoNotice(
+                'Не удалось сохранить настройку. Повторите попытку.',
+              ),
+            if (updates.supported)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.system_update),
+                title: const LText('Обновления приложения'),
+                subtitle: LText(switch (updates.phase) {
+                  UpdatePhase.available => 'Доступно обновление',
+                  UpdatePhase.downloading => 'Скачиваем обновление…',
+                  UpdatePhase.waiting =>
+                    'Ожидаем скачивания. Проверьте подключение к интернету.',
+                  UpdatePhase.ready ||
+                  UpdatePhase.permission => 'Обновление готово к установке.',
+                  _ => 'VO Spool ${updates.installedVersion}',
+                }),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => AppUpdatesPage.open(context),
+              ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.info_outline),
+              title: const LText('О приложении'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const _AboutPage()),
               ),
             ),
-          ),
-        ],
-        const SizedBox(height: 24),
-        const Divider(),
-        const SizedBox(height: 8),
-        const SnapmakerSection(),
-        const SizedBox(height: 24),
-        const Divider(),
-        const SizedBox(height: 8),
-        LText('Списки', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 4),
-        LText(
-          'Valve Oil: $qidiValveOilCatalogCount материалов · '
-          '${qidiValveOilCatalog.map((item) => item.brand).toSet().length} брендов.',
+          ],
         ),
-        const SizedBox(height: 4),
-        if (app.legacyQidiEnabled && lists.isLoaded && !lists.loadFailed)
-          LText(
-            'QIDI legacy: ${lists.materialsFor(app.qidiModel).length} материалов · '
-            '24 цвета · 2 производителя.',
-          ),
-        const SizedBox(height: 4),
-        LText(
-          'OpenSpool: ${openSpoolMaterials.length} материалов · '
-          '${openSpoolManufacturers.length} производителей.',
-        ),
-        const SizedBox(height: 4),
-
-        const SizedBox(height: 24),
-        const Divider(),
-        const SizedBox(height: 8),
-        FutureBuilder<String>(
-          future: _versionFuture,
-          builder: (context, snapshot) {
-            final version = snapshot.data ?? '—';
-            return Row(
-              children: [
-                const VoMark(size: 36),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: LText(
-                    'VO Spool · $version',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-        if (updates != null && updates.supported)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.system_update),
-            title: const LText('Обновления приложения'),
-            subtitle: updates.hasUpdate
-                ? const LText('Доступна новая версия.')
-                : null,
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => AppUpdatesPage.open(context),
-          ),
-        const SizedBox(height: 4),
-        TextButton.icon(
-          onPressed: _openRepository,
-          style: TextButton.styleFrom(
-            padding: EdgeInsets.zero,
-            alignment: Alignment.centerLeft,
-          ),
-          icon: const Icon(Icons.open_in_new, size: 16),
-          label: const LText('Исходный код на GitHub'),
-        ),
-        TextButton.icon(
-          onPressed: () =>
-              showLicensePage(context: context, applicationName: 'VO Spool'),
-          icon: const Icon(Icons.description_outlined, size: 18),
-          label: const LText('Лицензии'),
-        ),
-      ],
+      ),
     );
   }
 
-  Future<void> _openRepository() async {
-    final uri = Uri.parse('https://github.com/krolbot/Valve-Oil-Spool');
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) {
-        _message('Не удалось открыть ссылку');
-      }
-    } catch (e) {
-      if (mounted) {
-        _message('Не удалось открыть ссылку: $e');
-      }
-    }
-  }
+  String _languageName(AppLanguage language) => switch (language) {
+    AppLanguage.ru => 'Русский',
+    AppLanguage.en => 'English',
+  };
 
-  Future<void> _importCfg() async {
-    final store = context.read<QidiListsStore>();
-    final language = context.read<AppState>().language;
-    setState(() => _cfgBusy = true);
-    try {
-      final picked = await FilePicker.pickFile(
-        dialogTitle: AppTranslations.translate(language, 'Импорт QIDI .cfg'),
-        type: FileType.custom,
-        allowedExtensions: const ['cfg'],
-      );
-      if (picked == null) {
-        return;
-      }
-      final bytes = await picked.xFile.readAsBytes();
-      final text = utf8.decode(bytes, allowMalformed: true);
-      await store.importCfg(text, name: picked.name);
-      if (!mounted) {
-        return;
-      }
-      _message('CFG импортирован: ${picked.name}');
-    } catch (e) {
-      if (mounted) {
-        _message('Не удалось импортировать CFG: $e');
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _cfgBusy = false);
-      }
-    }
-  }
-
-  Future<void> _clearCfg() async {
-    final store = context.read<QidiListsStore>();
-    final confirmed = await showDialog<bool>(
+  Future<void> _chooseLanguage(BuildContext context, AppState app) async {
+    final choice = await showModalBottomSheet<AppLanguage>(
       context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const LText('Сбросить CFG?'),
-        content: const LText(
-          'Будут восстановлены встроенные списки QIDI. Сохранённые метки останутся.',
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final language in AppLanguage.values)
+              ListTile(
+                title: Text(_languageName(language)),
+                selected: language == app.language,
+                trailing: language == app.language
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () => Navigator.pop(context, language),
+              ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const LText('Отмена'),
+      ),
+    );
+    if (choice != null && context.mounted) app.language = choice;
+  }
+}
+
+class _AboutPage extends StatelessWidget {
+  const _AboutPage();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const LText('О приложении')),
+    body: SafeArea(
+      top: false,
+      child: VoList(
+        children: [
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const VoMark(size: 40),
+            title: const Text('VO Spool'),
+            subtitle: FutureBuilder<PackageInfo>(
+              future: PackageInfo.fromPlatform(),
+              builder: (_, snapshot) => Text(snapshot.data?.version ?? '—'),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const LText('Сбросить'),
+          const Divider(),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const LText('Исходный код на GitHub'),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => _openRepository(context),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const LText('Лицензии'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () =>
+                showLicensePage(context: context, applicationName: 'VO Spool'),
           ),
         ],
       ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _cfgBusy = true);
-    try {
-      await store.clearCfg();
-      if (mounted) {
-        _message('CFG сброшен, используются встроенные списки');
-      }
-    } catch (_) {
-      if (mounted) _message('Не удалось сбросить CFG. Повторите попытку.');
-    } finally {
-      if (mounted) {
-        setState(() => _cfgBusy = false);
-      }
-    }
-  }
+    ),
+  );
 
-  void _message(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: LText(text)));
+  Future<void> _openRepository(BuildContext context) async {
+    final uri = Uri.parse('https://github.com/krolbot/Valve-Oil-Spool');
+    final opened = await launchUrl(
+      uri,
+      mode: LaunchMode.externalApplication,
+    ).catchError((_) => false);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: LText('Не удалось открыть ссылку')),
+      );
+    }
   }
 }

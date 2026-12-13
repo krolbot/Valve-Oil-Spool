@@ -1,7 +1,4 @@
-import 'dart:convert';
 import 'dart:async';
-
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +7,7 @@ import '../../app_state.dart';
 import '../../services/spoolman_client.dart';
 import '../tag/write_tag.dart';
 import '../../core/nfc/nfc_service.dart';
+import 'spoolman_connection.dart';
 import 'spoolman_editor.dart';
 import 'read_uid_dialog.dart';
 import '../widgets/l_text.dart';
@@ -19,15 +17,21 @@ class SpoolmanPage extends StatefulWidget {
   const SpoolmanPage({this.clientFactory, this.uid, super.key});
   final String? uid;
 
-  static Future<void> open(BuildContext context, {String? uid}) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('Spoolman')),
-            body: SafeArea(top: false, child: SpoolmanPage(uid: uid)),
-          ),
+  static Future<void> open(BuildContext context, {String? uid}) async {
+    if (context.read<AppState>().moonrakerUrl.isEmpty) {
+      final saved = await SpoolmanConnection.open(context);
+      if (!context.mounted || saved != true) return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Spoolman')),
+          body: SafeArea(top: false, child: SpoolmanPage(uid: uid)),
         ),
-      );
+      ),
+    );
+  }
+
   final SpoolmanClient Function(String url)? clientFactory;
 
   @override
@@ -40,12 +44,10 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
   PrinterSpoolmanState? _printer;
   final _search = TextEditingController();
   String _loadedQuery = '';
-  bool _editingConnection = false;
   String? _inventoryError;
   String? _printerError;
   bool _archived = false;
   bool _loading = false;
-  bool _connecting = false;
   bool _printerLoading = false;
   bool _openingSpool = false;
   bool _findingTag = false;
@@ -54,75 +56,39 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
   int _offset = 0;
   int? _selectedId;
   int _revision = 0;
-  String? _storedKey;
   bool _restored = false;
-  static const _storage = FlutterSecureStorage();
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      final app = context.read<AppState>();
-      try {
-        final stored = await _storage.read(key: 'moonraker_connection');
-        final connection = stored == null ? null : jsonDecode(stored) as Map;
-        final key = connection != null && connection['url'] == app.moonrakerUrl
-            ? (connection['key'] as String?)
-            : null;
-        if (!mounted || _restored) return;
-        _storedKey = key;
-        _restored = true;
-        if (app.moonrakerUrl.isNotEmpty) {
-          _resetClient(app.moonrakerUrl, key);
-          await _refresh();
-        } else {
-          setState(() {});
-        }
-      } catch (_) {
-        if (mounted) {
-          setState(() {
-            _restored = true;
-            _error =
-                'Не удалось прочитать сохранённый ключ. Подключитесь заново.';
-          });
-        }
-      }
-    });
+    _restore();
   }
 
-  Future<void> _connect(String url, String? apiKey) async {
-    if (_connecting) return;
-    setState(() => _connecting = true);
+  Future<void> _editConnection() async {
+    final saved = await SpoolmanConnection.open(context);
+    if (!mounted || saved != true) return;
+    setState(() => _restored = false);
+    await _restore();
+  }
+
+  Future<void> _restore() async {
+    final url = context.read<AppState>().moonrakerUrl;
     try {
-      final app = context.read<AppState>();
-      final checked = SpoolmanClient.validateBaseUrl(url.trim())
-          .toString()
-          .replaceFirst(RegExp(r'/$'), '');
-      _restored = true;
-      if (apiKey == null) {
-        await _storage.delete(key: 'moonraker_connection');
-      } else {
-        await _storage.write(
-          key: 'moonraker_connection',
-          value: jsonEncode({'url': checked, 'key': apiKey}),
-        );
-      }
+      final key = await SpoolmanConnection.savedKey(url);
       if (!mounted) return;
-      _storedKey = apiKey;
-      _editingConnection = true;
-      _resetClient(checked, apiKey);
-      app.moonrakerUrl = checked;
-      await _refresh();
-      if (mounted && _page != null) {
-        setState(() => _editingConnection = false);
-      }
-    } on ArgumentError catch (error) {
-      setState(() => _error = error.message?.toString() ?? '$error');
+      _resetClient(url, key);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Не удалось сохранить подключение.');
-    } finally {
-      if (mounted) setState(() => _connecting = false);
+      if (!mounted) return;
+      _client?.close();
+      _client = null;
+      setState(() {
+        _error = 'Не удалось прочитать сохранённый ключ. Подключитесь заново.';
+        _restored = true;
+      });
+      return;
     }
+    setState(() => _restored = true);
+    await _refresh();
   }
 
   void _resetClient(String url, [String? apiKey]) {
@@ -218,10 +184,20 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
     if (!_restored) return const Center(child: CircularProgressIndicator());
-    final setup = _client == null || _editingConnection;
-    final busy = _loading || _findingTag || _connecting || _openingSpool;
+    if (_client == null) {
+      return VoList(
+        children: [
+          if (_error != null) _Error(message: _error!),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _editConnection,
+            child: const LText('Подключение Spoolman'),
+          ),
+        ],
+      );
+    }
+    final busy = _loading || _findingTag || _openingSpool;
     final nfc = context.watch<NfcService>();
     return VoList(
       children: [
@@ -229,135 +205,100 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
           children: [
             Expanded(
               child: LText(
-                setup ? 'Подключение Spoolman' : 'Катушки',
+                'Катушки',
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
-            if (setup && _client != null)
-              IconButton(
-                tooltip: context.tr('Отмена'),
-                onPressed: busy
-                    ? null
-                    : () => setState(() {
-                        _editingConnection = false;
-                        _error = null;
-                      }),
-                icon: const Icon(Icons.close),
-              ),
-            if (!setup) ...[
-              IconButton(
-                tooltip: context.tr('Подключение'),
-                onPressed: busy
-                    ? null
-                    : () => setState(() {
-                        _editingConnection = true;
-                        _error = null;
-                      }),
-                icon: const Icon(Icons.settings_outlined),
-              ),
-              IconButton(
-                tooltip: context.tr('Обновить'),
-                onPressed: busy ? null : _refresh,
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
+            IconButton(
+              tooltip: context.tr('Подключение'),
+              onPressed: busy ? null : _editConnection,
+              icon: const Icon(Icons.settings_outlined),
+            ),
+            IconButton(
+              tooltip: context.tr('Обновить'),
+              onPressed: busy ? null : _refresh,
+              icon: const Icon(Icons.refresh),
+            ),
           ],
         ),
         const SizedBox(height: 16),
-        if (setup) ...[
-          const LText(
-            'IP-адрес принтера указан в его сетевых настройках. Spoolman должен быть настроен на принтере.',
+        FilledButton.icon(
+          onPressed:
+              busy || (_pendingUid == null && (!nfc.isAvailable || nfc.isBusy))
+              ? null
+              : () => _findByTag(_pendingUid),
+          icon: _findingTag
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.nfc),
+          label: LText(
+            _pendingUid == null ? 'Найти по метке' : 'Найти по считанной метке',
           ),
-          const SizedBox(height: 16),
-          _ConnectionCard(
-            initialUrl: app.moonrakerUrl,
-            initialKey: _storedKey,
-            ready: _restored && !busy,
-            onConnect: _connect,
-          ),
-        ] else ...[
-          FilledButton.icon(
-            onPressed:
-                busy ||
-                    (_pendingUid == null && (!nfc.isAvailable || nfc.isBusy))
-                ? null
-                : () => _findByTag(_pendingUid),
-            icon: _findingTag
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.nfc),
-            label: LText(
-              _pendingUid == null
-                  ? 'Найти по метке'
-                  : 'Найти по считанной метке',
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const ValueKey('spoolman-search'),
-            controller: _search,
-            textInputAction: TextInputAction.search,
-            onSubmitted: busy
-                ? null
-                : (_) {
-                    _offset = 0;
-                    _refresh();
-                  },
-            decoration: InputDecoration(
-              hintText: context.tr('Поиск по названию филамента'),
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                tooltip: context.tr('Найти'),
-                icon: const Icon(Icons.arrow_forward),
-                onPressed: busy
-                    ? null
-                    : () {
-                        _offset = 0;
-                        _refresh();
-                      },
-              ),
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilterChip(
-              label: const LText('Включая архив'),
-              selected: _archived,
-              onSelected: busy
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          key: const ValueKey('spoolman-search'),
+          controller: _search,
+          textInputAction: TextInputAction.search,
+          onSubmitted: busy
+              ? null
+              : (_) {
+                  _offset = 0;
+                  _refresh();
+                },
+          decoration: InputDecoration(
+            hintText: context.tr('Поиск по названию филамента'),
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(
+              tooltip: context.tr('Найти'),
+              icon: const Icon(Icons.arrow_forward),
+              onPressed: busy
                   ? null
-                  : (value) {
-                      setState(() {
-                        _archived = value;
-                        _offset = 0;
-                      });
+                  : () {
+                      _offset = 0;
                       _refresh();
                     },
             ),
+            border: const OutlineInputBorder(),
           ),
-        ],
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilterChip(
+            label: const LText('Включая архив'),
+            selected: _archived,
+            onSelected: busy
+                ? null
+                : (value) {
+                    setState(() {
+                      _archived = value;
+                      _offset = 0;
+                    });
+                    _refresh();
+                  },
+          ),
+        ),
         if (_error != null) _Error(message: _error!),
         if (_inventoryError != null) ...[
           _Error(message: _inventoryError!),
-          if (!setup)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: busy ? null : _refresh,
-                icon: const Icon(Icons.refresh),
-                label: const LText('Повторить'),
-              ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: busy ? null : _refresh,
+              icon: const Icon(Icons.refresh),
+              label: const LText('Повторить'),
             ),
+          ),
         ],
         if (_loading || _openingSpool)
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),
           ),
-        if (!setup && _page != null) ...[
+        if (_page != null) ...[
           if (_page!.items.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),
@@ -562,114 +503,6 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
       }
     }
   }
-}
-
-class _ConnectionCard extends StatefulWidget {
-  const _ConnectionCard({
-    required this.initialUrl,
-    required this.onConnect,
-    required this.ready,
-    this.initialKey,
-  });
-  final String? initialKey;
-  final bool ready;
-  final String initialUrl;
-  final Future<void> Function(String url, String? apiKey) onConnect;
-  @override
-  State<_ConnectionCard> createState() => _ConnectionCardState();
-}
-
-class _ConnectionCardState extends State<_ConnectionCard> {
-  late final TextEditingController _url = TextEditingController(
-    text: widget.initialUrl,
-  );
-  late final TextEditingController _apiKey = TextEditingController(
-    text: widget.initialKey ?? '',
-  );
-  bool _keyEdited = false;
-  bool _connecting = false;
-  @override
-  void didUpdateWidget(covariant _ConnectionCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!_keyEdited && oldWidget.initialKey != widget.initialKey) {
-      _apiKey.text = widget.initialKey ?? '';
-    }
-  }
-
-  @override
-  void dispose() {
-    _url.dispose();
-    _apiKey.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        children: [
-          TextField(
-            controller: _url,
-            keyboardType: TextInputType.url,
-            enabled: !_connecting,
-            decoration: const InputDecoration(
-              label: LText('Адрес Moonraker'),
-              hintText: 'http://printer.local:7125',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _apiKey,
-            obscureText: true,
-            enabled: !_connecting,
-            autocorrect: false,
-            enableSuggestions: false,
-            onChanged: (_) => _keyEdited = true,
-            decoration: const InputDecoration(
-              label: LText('API-ключ (необязательно)'),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: !widget.ready || _connecting
-                  ? null
-                  : () async {
-                      setState(() => _connecting = true);
-                      try {
-                        final samePrinter =
-                            _url.text.trim().replaceFirst(RegExp(r'/$'), '') ==
-                            widget.initialUrl.trim().replaceFirst(
-                              RegExp(r'/$'),
-                              '',
-                            );
-                        if (!_keyEdited && !samePrinter) _apiKey.clear();
-                        await widget.onConnect(
-                          _url.text,
-                          _apiKey.text.trim().isEmpty
-                              ? null
-                              : _apiKey.text.trim(),
-                        );
-                        if (mounted &&
-                            _url.text.trim().replaceFirst(RegExp(r'/$'), '') ==
-                                widget.initialUrl) {
-                          _keyEdited = false;
-                        }
-                      } finally {
-                        if (mounted) setState(() => _connecting = false);
-                      }
-                    },
-              child: const LText('Подключить'),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 class _StatusCard extends StatelessWidget {

@@ -12,14 +12,14 @@ import '../../core/nfc/flutter_nfc_transport.dart';
 import '../../core/nfc/nfc_service.dart';
 import '../records/record_detail_page.dart';
 import '../tag/tag_review.dart';
-import '../settings/settings_page.dart';
+import '../snapmaker/snapmaker_settings_page.dart';
 import '../../data/openspool/openspool_data.dart';
 import '../../data/openspool/openspool_ntag.dart';
 import '../../data/records/record_repository.dart';
 import '../../data/snapmaker/snapmaker_models.dart';
 import '../../l10n/app_translations.dart';
 import '../../services/openspool_tag_service.dart';
-import '../../services/snapmaker_status_service.dart';
+import '../../data/snapmaker/snapmaker_settings.dart';
 import '../snapmaker/snapmaker_send_dialog.dart';
 import '../nfc/nfc_wait_dialog.dart';
 import '../widgets/alpha_picker_dialog.dart';
@@ -109,7 +109,7 @@ class _NtagEditorState extends State<NtagEditor> {
     final isU1 = profile == OpenSpoolProfile.u1;
     final tier = isU1 ? OpenSpoolTier.all : OpenSpoolTier.standard;
     final nfc = context.watch<NfcService>();
-    final blocked = context.watch<SnapmakerStatusService>().isBlocked;
+    final blocked = !context.watch<SnapmakerSettingsStore>().configured;
     final data = _buildData();
     final error = _validationError(isU1);
     final disabled = error != null || _busy;
@@ -293,7 +293,7 @@ class _NtagEditorState extends State<NtagEditor> {
             onPressed: _busy
                 ? null
                 : blocked
-                ? () => SettingsPage.open(context)
+                ? () => SnapmakerSettingsPage.open(context)
                 : disabled
                 ? null
                 : () => _sendToU1(data),
