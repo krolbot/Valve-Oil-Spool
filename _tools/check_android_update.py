@@ -22,12 +22,19 @@ def instrument(method):
 
 def tap_control(labels, packages):
     labels = {label.lower() for label in labels}
+    xml = ""
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
-        adb("shell", "uiautomator", "dump", "/sdcard/update-window.xml")
-        xml = adb("shell", "cat", "/sdcard/update-window.xml")
-        Path("update-window.xml").write_text(xml)
-        root = ET.fromstring(xml)
+        try:
+            adb("shell", "rm", "-f", "/sdcard/update-window.xml")
+            adb("shell", "uiautomator", "dump", "/sdcard/update-window.xml")
+            xml = adb("shell", "cat", "/sdcard/update-window.xml")
+            Path("update-window.xml").write_text(xml)
+            root = ET.fromstring(xml)
+        except (subprocess.CalledProcessError, ET.ParseError):
+            # The accessibility root can be absent while the Activity is starting.
+            time.sleep(1)
+            continue
         for node in root.iter("node"):
             text = node.get("text", "").strip().lower()
             description = node.get("content-desc", "").strip().lower()
@@ -73,7 +80,7 @@ def main():
     instrument(PACKAGE + ".UpdateHandoffTest#deniedPermissionRemainsRetryable")
     adb("shell", "appops", "set", PACKAGE, "REQUEST_INSTALL_PACKAGES", "allow")
     instrument(PACKAGE + ".UpdateHandoffTest#prepareVerifiedInstaller")
-    adb("shell", "am", "start", "-n", PACKAGE + "/.MainActivity")
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
     tap_control({"Update available", "Доступно обновление"}, {PACKAGE})
     install_labels = {"Install update", "Установить обновление"}
     installers = {"com.android.packageinstaller", "com.google.android.packageinstaller",
