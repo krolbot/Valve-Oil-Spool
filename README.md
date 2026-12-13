@@ -1,55 +1,55 @@
 # VO Spool
 
-Чтение и запись меток филамента через NFC телефона: Valve Oil, OpenSpool и Snapmaker U1. Управление катушками в Spoolman через Moonraker.
+Read and write filament tags with your phone's NFC: Valve Oil, OpenSpool and Snapmaker U1. Manage Spoolman inventory through Moonraker.
 
-[Скачать APK](https://github.com/krolbot/Valve-Oil-Spool/releases/latest) · [English](README_en.md)
+[Download APK](https://github.com/krolbot/Valve-Oil-Spool/releases/latest) · [Русский](README_ru.md)
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/icon.png" alt="VO Spool" width="220">
 </p>
 
-## Возможности
+## Features
 
-- **Valve Oil:** каталог материалов, поиск по названию и производителю, до четырёх цветов на метке.
-- **OpenSpool и Snapmaker U1:** чтение и запись NTAG215/216, отправка данных на U1 по Wi-Fi.
-- **Spoolman:** поиск и редактирование катушек, привязка NFC-меток, назначение катушки в слот принтера.
-- **Сохранённые метки:** повторная запись, переименование, импорт и экспорт `.bin`.
-- **Старые метки QIDI:** отдельный режим с импортом CFG, включается в настройках.
-- Русский и английский интерфейс, обновления приложения из GitHub Releases.
+- **Valve Oil:** material catalog, search by name and manufacturer, up to four colors per tag.
+- **OpenSpool and Snapmaker U1:** NTAG215/216 read/write and Wi-Fi sending to U1.
+- **Spoolman:** find and edit spools, link NFC tags and assign printer slots.
+- **Saved tags:** rewrite, rename, import and export `.bin` files.
+- **Legacy QIDI:** optional mode with CFG import, enabled in Settings.
+- Russian and English interface; app updates from GitHub Releases.
 
-## Совместимость
+## Compatibility
 
-- Android-телефон с NFC. Для Valve Oil и старых меток QIDI нужна поддержка **MIFARE Classic 1K** — она есть не у всех NFC-модулей.
-- Каталог Valve Oil рассчитан на принтер с прошивкой Valve Oil.
-- Для OpenSpool и Snapmaker U1 нужны **NTAG215** или **NTAG216**. NTAG213 и официальные RSA-метки Snapmaker не поддерживаются.
-- Для отправки на Snapmaker U1 телефон и принтер должны быть в одной сети. Соединение — HTTP, порт по умолчанию `7125`, без авторизации.
+- Android phone with NFC. Valve Oil and legacy QIDI require **MIFARE Classic 1K** support, which varies by phone.
+- The Valve Oil catalog requires Valve Oil printer firmware.
+- OpenSpool and Snapmaker U1 use **NTAG215** or **NTAG216**. NTAG213 and official RSA-signed Snapmaker tags are not supported.
+- Wi-Fi sending to Snapmaker U1 requires the phone and printer on the same network. The connection uses unauthenticated HTTP on port `7125` by default.
 
-## Метки
+## Tags
 
-**Прочитать метку** — приложите метку к телефону. VO Spool определит формат. Из результата можно сохранить данные или найти катушку в Spoolman без повторного сканирования.
+**Read tag** — hold the tag against the phone. VO Spool detects the format. Save the result or find the spool in Spoolman without scanning again.
 
-**Записать метку** — выберите формат, материал и цвет. Нажмите **«Проверить и записать»**, сверьте данные и подтвердите запись. Держите метку у телефона до окончания проверки.
+**Write tag** — choose the format, material and color. Tap **Review and write**, check the data and confirm. Hold the tag in place until verification finishes.
 
-**Сохранить на телефоне** работает без NFC. В разделе **«Сохранённые метки»** можно повторить запись, импортировать или экспортировать `.bin`.
+**Save on phone** works without NFC. Open **Saved tags** to write another tag or import and export `.bin` files.
 
-Для отправки на U1 укажите адрес и порт в **«Настройки → Snapmaker U1»**. Отправить данные можно из формы U1 или сохранённой записи.
+For Wi-Fi sending, set the address and port in **Settings → Snapmaker U1**. Send from the U1 form or a saved U1 record.
 
 ## Spoolman
 
-В разделе **Spoolman** укажите адрес Moonraker принтера, например `http://<адрес-принтера>:7125`. На принтере должна быть настроена интеграция Moonraker со Spoolman.
+Enter the printer's Moonraker address in **Spoolman**, for example `http://<printer-ip>:7125`. Moonraker must have its Spoolman integration configured.
 
-[Подключение, поиск по NFC и назначение катушек](docs/spoolman.md).
+[Connection, NFC lookup and spool assignment](docs/spoolman.md).
 
-## Форматы
+## Formats
 
-- **Valve Oil:** MIFARE Classic 1K, блоки 4–6. ID материала `QF`, от одного до четырёх RGB-цветов и имя до 28 байт UTF-8. [Каталог и структура метки](docs/valve_oil_catalog.md).
-- **Старые QIDI:** блок 4, `[material_id, color_id, manufacturer_id, 0, …]`. При записи очищаются блоки 5–6. [Включение режима и CFG](docs/legacy-qidi.md).
-- **OpenSpool:** NDEF с MIME `application/json`, `protocol: "openspool"`, `version: "1.0"`. Профиль U1 добавляет подтип, прозрачность, температуры, вес, диаметр и дополнительные цвета.
-- **Дампы `.bin`:** MIFARE Classic — 1024 байта, NTAG215 — 540 байт, NTAG216 — 924 байта.
+- **Valve Oil:** MIFARE Classic 1K, blocks 4–6. A `QF` material ID, one to four RGB colors and a name up to 28 UTF-8 bytes. [Catalog and tag layout](docs/valve_oil_catalog.md).
+- **Legacy QIDI:** block 4, `[material_id, color_id, manufacturer_id, 0, …]`. Writing clears blocks 5–6. [Enabling legacy mode and CFG](docs/legacy-qidi.md).
+- **OpenSpool:** NDEF with MIME `application/json`, `protocol: "openspool"`, `version: "1.0"`. The U1 profile adds subtype, alpha, temperatures, weight, diameter and extra colors.
+- **`.bin` dumps:** MIFARE Classic — 1024 bytes, NTAG215 — 540 bytes, NTAG216 — 924 bytes.
 
-Записи и настройки хранятся на телефоне. Сетевые подключения используются для Spoolman, Snapmaker U1 и обновлений.
+Records and settings are stored on the phone. Network connections serve Spoolman, Snapmaker U1 and app updates.
 
-## Сборка
+## Build
 
 Flutter `3.50.3`, Java 17, Android SDK.
 
@@ -58,16 +58,16 @@ flutter pub get
 flutter build apk --release
 ```
 
-Для release-сборки нужен `android/key.properties` с параметрами ключа подписи. [Сборка и выпуск APK](docs/releases.md).
+Release builds require signing credentials in `android/key.properties`. [APK builds and releases](docs/releases.md).
 
-## Исходные проекты
+## Credits
 
-- [NFC-Spool](https://github.com/kompumaster/NFC-Spool) — основа приложения.
-- [Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil) — каталог материалов и формат меток.
-- [BoxRFID-Touch](https://github.com/TinkerBarn/BoxRFID-Touch) — форматы QIDI и OpenSpool.
-- [OpenSpool](https://github.com/spuder/openspool) и [U1-RFID](https://github.com/DnG-Crafts/U1-RFID) — спецификации меток.
-- [MIFARE Classic Tool](https://github.com/ikarus23/MifareClassicTool) и [NFC Tools](https://www.wakdev.com/) — работа с NFC.
+- [NFC-Spool](https://github.com/kompumaster/NFC-Spool) — original application.
+- [Valve Oil](https://github.com/thelegendtubaguy/Valve-Oil) — material catalog and tag format.
+- [BoxRFID-Touch](https://github.com/TinkerBarn/BoxRFID-Touch) — QIDI and OpenSpool formats.
+- [OpenSpool](https://github.com/spuder/openspool) and [U1-RFID](https://github.com/DnG-Crafts/U1-RFID) — tag specifications.
+- [MIFARE Classic Tool](https://github.com/ikarus23/MifareClassicTool) and [NFC Tools](https://www.wakdev.com/) — NFC references.
 
-## Лицензия
+## License
 
 [GNU GPL v3.0](LICENSE).
