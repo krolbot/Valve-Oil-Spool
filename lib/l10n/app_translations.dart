@@ -97,6 +97,12 @@ class AppTranslations {
     'Выберите филамент или создайте новый.':
         'Select a filament or create a new one.',
     'Выберите производителя из списка.': 'Select a vendor from the list.',
+    'Укажите цвет HEX.': 'Enter a HEX color.',
+    'Расположение цветов': 'Color layout',
+    'По длине': 'Along the length',
+    'По сечению': 'Across the cross-section',
+    'Выберите расположение цветов': 'Choose a color layout.',
+    'г/см³': 'g/cm³',
     'Укажите цвета HEX через запятую.': 'Enter comma-separated HEX colors.',
     'Проверили Spoolman?': 'Checked Spoolman?',
     'Сервер мог сохранить часть данных. Проверьте производителей, филаменты и катушки перед новым добавлением.': 'The server may have saved some data. Check vendors, filaments and spools before starting again.',

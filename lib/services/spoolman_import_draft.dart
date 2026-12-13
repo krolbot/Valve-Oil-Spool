@@ -46,6 +46,7 @@ class SpoolmanImportDraft {
           colors: [
             for (final color in data.colors) qidiRgbHex(color).substring(1),
           ],
+          diameter: 1.75,
           nozzleTemperature: known?.nozzleMax,
         );
       }
@@ -58,6 +59,7 @@ class SpoolmanImportDraft {
         name: material?.name ?? '',
         material: material?.name ?? '',
         colors: color == null ? [] : [color.hex.substring(1)],
+        diameter: 1.75,
         nozzleTemperature: material?.nozzleMax,
       );
     }
