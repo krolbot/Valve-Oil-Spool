@@ -5,7 +5,7 @@
 [Скачать APK](https://github.com/krolbot/Valve-Oil-Spool/releases/latest) · [English](README_en.md)
 
 <p align="center">
-  <img src="logo/gen02.png" alt="VO Spool" width="220">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" alt="VO Spool" width="220">
 </p>
 
 ## Возможности

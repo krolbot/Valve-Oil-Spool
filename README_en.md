@@ -5,7 +5,7 @@ Read and write filament tags with your phone's NFC: Valve Oil, OpenSpool and Sna
 [Download APK](https://github.com/krolbot/Valve-Oil-Spool/releases/latest) · [Русский](README.md)
 
 <p align="center">
-  <img src="logo/gen02.png" alt="VO Spool" width="220">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" alt="VO Spool" width="220">
 </p>
 
 ## Features
