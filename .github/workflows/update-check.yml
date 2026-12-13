@@ -29,6 +29,17 @@ jobs:
           flutter build apk --debug --target-platform android-x64 --build-name=0.3.4 --build-number=10
           cd android
           ./gradlew :app:assembleDebugAndroidTest
+      - name: Prepare foreign-signer fixture
+        run: |
+          keytool -genkeypair -alias fixture -keyalg RSA -keysize 2048 -validity 1 -keystore wrong-signer.jks -storepass android -keypass android -dname "CN=Updater Test"
+          python3 - <<'PY'
+          import os, subprocess
+          from pathlib import Path
+          tools = [p for p in Path(os.environ['ANDROID_HOME']).glob('build-tools/*/apksigner') if all(x.isdigit() for x in p.parent.name.split('.'))]
+          signer = max(tools, key=lambda p: tuple(map(int, p.parent.name.split('.'))))
+          subprocess.run([str(signer), 'sign', '--ks', 'wrong-signer.jks', '--ks-key-alias', 'fixture', '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--out', 'wrong-signer.apk', 'update-fixture.apk'], check=True)
+          PY
+          rm wrong-signer.jks
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

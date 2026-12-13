@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nfc_spool/app.dart';
+import 'package:nfc_spool/ui/settings/settings_page.dart';
 
 void main() {
   const nfcChannel = MethodChannel('flutter_nfc_kit/method');
@@ -99,5 +100,18 @@ void main() {
     expect(find.text('Язык / Language'), findsOneWidget);
     expect(find.text('QIDI CFG не импортирован'), findsNothing);
     expect(find.text('Старые метки QIDI'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Обновления приложения'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(SettingsPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('Обновления приложения'));
+    await tester.pumpAndSettle();
+    expect(find.text('Проверить обновления'), findsOneWidget);
   });
 }

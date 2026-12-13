@@ -46,7 +46,7 @@ internal class AppUpdater(context: Context) {
         var downloadId = NO_DOWNLOAD
         try {
             val request = DownloadManager.Request(Uri.parse(release.url))
-                .setTitle("VO Spool update")
+                .setTitle("VO Spool ${release.version}")
                 .setDestinationInExternalFilesDir(context, UPDATES_DIRECTORY, release.fileName)
             downloadId = downloads.enqueue(request)
             if (!preferences.edit().putLong(KEY_DOWNLOAD_ID, downloadId).applyRelease(release).commit()) {

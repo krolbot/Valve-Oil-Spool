@@ -44,6 +44,7 @@ def main():
     folder = f"/sdcard/Android/data/{PACKAGE}/files/fixtures"
     adb("shell", "mkdir", "-p", folder)
     adb("push", "update-fixture.apk", folder + "/candidate.apk")
+    adb("push", "wrong-signer.apk", folder + "/wrong-signer.apk")
     instrument(PACKAGE + ".AppUpdaterTest")
     url = "https://github.com/krolbot/Valve-Oil-Spool/releases/download/v0.3.3/build-info.json"
     with urllib.request.urlopen(url, timeout=60) as response:
@@ -55,8 +56,15 @@ def main():
         instrument(PACKAGE + ".UpdateHandoffTest#" + outcome)
     for method in ["validatedDownloadRestoresAndCancellationRemovesOnlyUpdaterFiles",
                    "foreignPackageIsRejectedDespiteMatchingSizeAndDigest",
+                   "foreignSignerIsRejectedDespiteMatchingIdentityAndDigest",
                    "tamperedArchiveIsRejectedAgainAtInstallTime"]:
         instrument(PACKAGE + ".UpdateHandoffTest#" + method)
+    instrument(PACKAGE + ".UpdateHandoffTest#openPermissionSettings")
+    adb("shell", "uiautomator", "dump", "/sdcard/update-permission.xml")
+    screen = ET.fromstring(adb("shell", "cat", "/sdcard/update-permission.xml"))
+    assert any(n.get("package") == "com.android.settings" for n in screen.iter("node")), "Expected Android permission settings"
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    instrument(PACKAGE + ".UpdateHandoffTest#deniedPermissionRemainsRetryable")
     adb("shell", "appops", "set", PACKAGE, "REQUEST_INSTALL_PACKAGES", "allow")
     instrument(PACKAGE + ".UpdateHandoffTest#openVerifiedInstaller")
     confirm_installer()

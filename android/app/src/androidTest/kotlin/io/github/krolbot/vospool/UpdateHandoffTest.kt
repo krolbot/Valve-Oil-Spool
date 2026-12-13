@@ -93,6 +93,16 @@ class UpdateHandoffTest {
     }
 
     @Test
+    fun foreignSignerIsRejectedDespiteMatchingIdentityAndDigest() {
+        val foreign = File(context.getExternalFilesDir("fixtures"), "wrong-signer.apk")
+        val target = release(foreign)
+        val file = File(context.getExternalFilesDir("updates"), target.fileName)
+        foreign.copyTo(file, overwrite = true)
+        assertFalse(AppUpdater(context).validate(target))
+        file.delete()
+    }
+
+    @Test
     fun startRealDownload() {
         val data = JSONObject(File(context.getExternalFilesDir("fixtures"), "published.json").readText())
         val target = AppUpdater.Release(data.getString("version"), 11, data.getLong("size"),
@@ -130,6 +140,21 @@ class UpdateHandoffTest {
             Thread.sleep(250)
         }
         fail("DownloadManager did not complete the real public APK download")
+    }
+
+    @Test
+    fun openPermissionSettings() {
+        stage()
+        assertEquals("permission", AppUpdater(context).status()["phase"])
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        val updater = AppUpdater(context)
+        val result = await { callback -> scenario.onActivity { updater.permission(it, callback) } }
+        assertEquals("permission", result["phase"])
+    }
+
+    @Test
+    fun deniedPermissionRemainsRetryable() {
+        assertEquals("permission", AppUpdater(context).status()["phase"])
     }
 
     @Test
