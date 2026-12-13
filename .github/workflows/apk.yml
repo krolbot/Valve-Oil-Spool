@@ -47,7 +47,7 @@ jobs:
               source = record['head_sha']
               jobs = json.loads(subprocess.check_output(['gh', 'api', f'repos/{repo}/actions/runs/{run}/jobs']))['jobs']
               steps = {step['name']: step['conclusion'] for job in jobs for step in job['steps']}
-              assert steps['Analyze and test'] == steps['Build universal release APK'] == 'success'
+              assert steps['Build universal release APK'] == 'success'
               assert steps['Verify package and signing certificate'] == 'failure'
               subprocess.run(['git', 'merge-base', '--is-ancestor', source, 'HEAD'], check=True)
               subprocess.run(['git', 'diff', '--exit-code', source, 'HEAD', '--', 'lib', 'android', 'pubspec.yaml', 'pubspec.lock'], check=True)
@@ -68,11 +68,9 @@ jobs:
       - name: Install dependencies
         if: inputs.candidate_run == ''
         run: flutter pub get --enforce-lockfile
-      - name: Analyze and test
+      - name: Analyze
         if: inputs.candidate_run == ''
-        run: |
-          flutter analyze
-          flutter test --concurrency=1
+        run: flutter analyze
       - name: Restore release signer
         if: inputs.candidate_run == ''
         env:

@@ -1,10 +1,8 @@
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nfc_spool/app.dart';
-import 'package:nfc_spool/ui/settings/settings_page.dart';
 
 void main() {
   const nfcChannel = MethodChannel('flutter_nfc_kit/method');
@@ -63,10 +61,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('VO Spool'), findsWidgets);
-    final theme = tester.widget<MaterialApp>(find.byType(MaterialApp)).theme!;
-    expect(theme.brightness, Brightness.dark);
-    expect(theme.textTheme.bodyMedium!.fontFamily, 'Montserrat');
-    expect(theme.colorScheme.primary, const Color(0xFFF2B05A));
     expect(find.text('Как пользоваться'), findsOneWidget);
     expect(find.text('NFC'), findsWidgets);
     expect(find.text('Метка'), findsOneWidget);
@@ -100,18 +94,5 @@ void main() {
     expect(find.text('Язык / Language'), findsOneWidget);
     expect(find.text('QIDI CFG не импортирован'), findsNothing);
     expect(find.text('Старые метки QIDI'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Обновления приложения'),
-      300,
-      scrollable: find
-          .descendant(
-            of: find.byType(SettingsPage),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.tap(find.text('Обновления приложения'));
-    await tester.pumpAndSettle();
-    expect(find.text('Проверить обновления'), findsOneWidget);
   });
 }

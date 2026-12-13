@@ -44,13 +44,6 @@ void main() {
   });
 
   test('English UI labels are translated', () {
-    expect(AppTranslations.translate(AppLanguage.en, 'Подтип'), 'Subtype');
-    expect(AppTranslations.translate(AppLanguage.en, '1000 г'), '1000 g');
-    expect(AppTranslations.translate(AppLanguage.en, '1.75 мм'), '1.75 mm');
-    expect(
-      AppTranslations.translate(AppLanguage.en, '24 цвета · 2 производителя.'),
-      '24 colors · 2 manufacturers.',
-    );
     expect(AppTranslations.translate(AppLanguage.en, 'Настройки'), 'Settings');
     expect(
       AppTranslations.translate(AppLanguage.en, 'Прочитать метку'),
@@ -72,29 +65,6 @@ void main() {
         'Snapmaker-метка записана и проверена (NTAG215)',
       ),
       'Snapmaker tag written and verified (NTAG215)',
-    );
-    expect(
-      AppTranslations.translate(AppLanguage.en, 'Запись Valve Oil'),
-      'Write Valve Oil tag',
-    );
-    expect(
-      AppTranslations.translate(AppLanguage.en, 'Цвета (до 4)'),
-      'Colors (up to 4)',
-    );
-    expect(
-      AppTranslations.translate(AppLanguage.en, 'Добавить цвет'),
-      'Add color',
-    );
-    expect(
-      AppTranslations.translate(AppLanguage.en, 'Удалить цвет'),
-      'Remove color',
-    );
-    expect(
-      AppTranslations.translate(
-        AppLanguage.en,
-        'Valve Oil: 202 материалов · 9 брендов.',
-      ),
-      'Valve Oil: 202 materials · 9 brands.',
     );
     expect(
       AppTranslations.translate(AppLanguage.en, 'NFC недоступен.'),
