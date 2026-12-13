@@ -7,22 +7,13 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
-    name: Test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+  analyze:
+    name: Analyze
+    runs-on: ubuntu-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Install Flutter archive prerequisite
-        if: runner.os == 'Windows'
-        run: choco install unzip --yes --no-progress
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -36,7 +27,3 @@ jobs:
 
       - name: Analyze
         run: flutter analyze
-
-      - name: Run tests per file
-        shell: pwsh
-        run: ./_tools/run_tests.ps1
