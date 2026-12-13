@@ -218,76 +218,64 @@ class _NtagEditorState extends State<NtagEditor> {
           onChanged: _rebuild,
         ),
         const SizedBox(height: 16),
-        ExpansionTile(
-          title: LText(
-            isU1 ? 'Температура и параметры катушки' : 'Температура сопла',
+        if (isU1)
+          LText(
+            'Температура сопла',
+            style: Theme.of(context).textTheme.titleSmall,
           ),
-          tilePadding: EdgeInsets.zero,
-          maintainState: true,
-          children: [
-            if (isU1)
-              LText(
-                'Температура сопла',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-            const SizedBox(height: 12),
-            VoFieldPair(
-              first: _Field(
-                controller: _minCtrl,
-                label: 'Сопло min, °C',
-                keyboardType: TextInputType.number,
-                onChanged: _rebuild,
-              ),
-              second: _Field(
-                controller: _maxCtrl,
-                label: 'Сопло max, °C',
-                keyboardType: TextInputType.number,
-                onChanged: _rebuild,
-              ),
-            ),
-            if (isU1) ...[
-              const SizedBox(height: 12),
-              _AlphaField(controller: _alphaCtrl, onTap: _pickAlpha),
-              const SizedBox(height: 12),
-              VoFieldPair(
-                first: _Field(
-                  controller: _bedMinCtrl,
-                  label: 'Стол min, °C',
-                  keyboardType: TextInputType.number,
-                  onChanged: _rebuild,
-                ),
-                second: _Field(
-                  controller: _bedMaxCtrl,
-                  label: 'Стол max, °C',
-                  keyboardType: TextInputType.number,
-                  onChanged: _rebuild,
-                ),
-              ),
-            ],
-            if (isU1) ...[
-              const SizedBox(height: 24),
-              LText('Катушка', style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 12),
-              VoFieldPair(
-                first: _Field(
-                  controller: _weightCtrl,
-                  label: 'Вес, г',
-                  keyboardType: TextInputType.number,
-                  onChanged: _rebuild,
-                ),
-                second: _Field(
-                  controller: _diameterCtrl,
-                  label: 'Диаметр, мм',
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  onChanged: _rebuild,
-                ),
-              ),
-            ],
-          ],
+        const SizedBox(height: 12),
+        VoFieldPair(
+          first: _Field(
+            controller: _minCtrl,
+            label: 'Сопло min, °C',
+            keyboardType: TextInputType.number,
+            onChanged: _rebuild,
+          ),
+          second: _Field(
+            controller: _maxCtrl,
+            label: 'Сопло max, °C',
+            keyboardType: TextInputType.number,
+            onChanged: _rebuild,
+          ),
         ),
-
+        if (isU1) ...[
+          const SizedBox(height: 12),
+          _AlphaField(controller: _alphaCtrl, onTap: _pickAlpha),
+          const SizedBox(height: 12),
+          VoFieldPair(
+            first: _Field(
+              controller: _bedMinCtrl,
+              label: 'Стол min, °C',
+              keyboardType: TextInputType.number,
+              onChanged: _rebuild,
+            ),
+            second: _Field(
+              controller: _bedMaxCtrl,
+              label: 'Стол max, °C',
+              keyboardType: TextInputType.number,
+              onChanged: _rebuild,
+            ),
+          ),
+          const SizedBox(height: 24),
+          LText('Катушка', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 12),
+          VoFieldPair(
+            first: _Field(
+              controller: _weightCtrl,
+              label: 'Вес, г',
+              keyboardType: TextInputType.number,
+              onChanged: _rebuild,
+            ),
+            second: _Field(
+              controller: _diameterCtrl,
+              label: 'Диаметр, мм',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: _rebuild,
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         if (error != null) ...[
           VoNotice(error, error: true),
@@ -297,13 +285,15 @@ class _NtagEditorState extends State<NtagEditor> {
           VoNotice(_writeError!, error: true),
           const SizedBox(height: 12),
         ],
+        const LText('Данные на метке будут заменены.'),
+        const SizedBox(height: 16),
         if (nfc.isAvailable)
           FilledButton.icon(
             onPressed: disabled || nfc.isBusy
                 ? null
                 : () => _write(data, profile, tier),
             icon: const Icon(Icons.nfc),
-            label: const LText('Проверить и записать'),
+            label: const LText('Записать на метку'),
           )
         else
           const VoNotice('NFC недоступен — чтение и запись метки выключены.'),
@@ -436,16 +426,9 @@ class _NtagEditorState extends State<NtagEditor> {
     OpenSpoolProfile profile,
     OpenSpoolTier tier,
   ) async {
+    FocusScope.of(context).unfocus();
     if (profile == OpenSpoolProfile.u1 && (data.id?.trim().isEmpty ?? true)) {
       data = data.withId(newOpenSpoolTagId());
-    }
-    if (!await confirmTagWrite(
-          context,
-          TagFormat.ntag(profile),
-          NtagDetails(data, profile, tier),
-        ) ||
-        !mounted) {
-      return;
     }
     final refreshed = widget.expectedUid == null
         ? null

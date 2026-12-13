@@ -183,7 +183,6 @@ class AppTranslations {
         'Could not start reading. Check NFC and try again.',
     'Сохранить на телефоне': 'Save on phone',
     'Изменить и записать': 'Edit and write',
-    'Проверить и записать': 'Review and write',
     'Данные на метке будут заменены.': 'This will replace the data on the tag.',
     'Найти катушку в Spoolman': 'Find spool in Spoolman',
     'Прочитать другую метку': 'Read another tag',

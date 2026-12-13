@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import '../../app_state.dart';
 import '../../core/nfc/flutter_nfc_transport.dart';
 import '../../core/nfc/nfc_service.dart';
+import '../../core/utils/byte_utils.dart';
 import '../records/record_detail_page.dart';
 import '../tag/tag_review.dart';
 
@@ -278,6 +279,8 @@ class _ClassicEditorState extends State<ClassicEditor> {
           },
         ),
         const SizedBox(height: 16),
+        VoTechnical(title: 'Блок 4', text: bytesToHexSpace(preview.toBlock())),
+        const SizedBox(height: 16),
         ..._actions(preview, available && !nfcBusy, writeError),
       ],
     );
@@ -380,17 +383,27 @@ class _ClassicEditorState extends State<ClassicEditor> {
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 20),
+        if (material != null) VoDataRow(label: 'Профиль', value: material.id),
+        if (preview != null) ...[
+          VoTechnical(
+            title: 'Блок 4',
+            text: bytesToHexSpace(preview.toBlock()),
+          ),
+          const SizedBox(height: 16),
+        ],
         ..._actions(preview, available && !nfcBusy, _writeError),
       ],
     );
   }
 
   List<Widget> _actions(QidiTagData? preview, bool online, String? error) => [
+    const LText('Данные на метке будут заменены.'),
+    const SizedBox(height: 16),
     if (online)
       FilledButton.icon(
         onPressed: _busy || preview == null ? null : () => _write(preview),
         icon: const Icon(Icons.nfc),
-        label: const LText('Проверить и записать'),
+        label: const LText('Записать на метку'),
       )
     else
       const VoNotice('NFC недоступен — чтение и запись метки выключены.'),
@@ -407,15 +420,7 @@ class _ClassicEditorState extends State<ClassicEditor> {
   ];
 
   Future<void> _write(QidiTagData data) async {
-    final model = context.read<AppState>().qidiModel;
-    if (!await confirmTagWrite(
-          context,
-          TagFormat.classic(data),
-          ClassicDetails(data, model),
-        ) ||
-        !mounted) {
-      return;
-    }
+    FocusScope.of(context).unfocus();
     if (!context.read<AppState>().canWriteQidi(data)) {
       setState(
         () => _writeError = 'Включите «Старые метки QIDI» в настройках.',
