@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../app_state.dart';
 import '../../services/spoolman_client.dart';
 import '../tag/write_tag.dart';
+import '../tag/scan_result.dart';
 import '../../core/nfc/nfc_service.dart';
 import 'spoolman_connection.dart';
 import 'spoolman_editor.dart';
@@ -236,6 +237,14 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
           label: LText(
             _pendingUid == null ? 'Найти по метке' : 'Найти по считанной метке',
           ),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: busy || !nfc.isAvailable || nfc.isBusy
+              ? null
+              : () => readTag(context),
+          icon: const Icon(Icons.add_circle_outline),
+          label: const LText('Добавить катушку по NFC'),
         ),
         const SizedBox(height: 16),
         TextField(

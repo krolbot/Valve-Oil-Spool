@@ -12,11 +12,15 @@ import '../../data/records/record_repository.dart';
 import '../../data/snapmaker/snapmaker_models.dart';
 import '../../data/snapmaker/snapmaker_settings.dart';
 import '../../services/tag_scan.dart';
+import '../../services/spoolman_client.dart';
+import '../../services/spoolman_import_draft.dart';
 import '../nfc/nfc_wait_dialog.dart';
 import '../records/record_detail_page.dart';
 import '../snapmaker/snapmaker_settings_page.dart';
 import '../snapmaker/snapmaker_send_dialog.dart';
 import '../spoolman/spoolman_page.dart';
+import '../spoolman/spoolman_connection.dart';
+import '../spoolman/spoolman_import_page.dart';
 import '../widgets/l_text.dart';
 import '../widgets/vo_design.dart';
 import 'tag_review.dart';
@@ -94,6 +98,61 @@ class _ScanResult extends StatefulWidget {
 class _ScanResultState extends State<_ScanResult> {
   late TagScan scan = widget.scan;
   bool saving = false;
+  String? _readerStatus;
+  int? _matchedSpool;
+  int? _matchedFilament;
+  int _readRevision = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _reportRead();
+  }
+
+  Future<void> _reportRead() async {
+    final uid = scan.uid;
+    final url = context.read<AppState>().moonrakerUrl;
+    if (uid == null || url.isEmpty) return;
+    final generation = ++_readRevision;
+    SpoolmanClient? client;
+    try {
+      final key = await SpoolmanConnection.savedKey(url);
+      if (!mounted || generation != _readRevision) return;
+      client = SpoolmanClient(baseUrl: url, apiKey: key);
+      final format = switch (scan) {
+        ClassicScan(:final data) => data.isValveOil ? 'valve_oil' : 'qidi',
+        NtagScan(:final data) =>
+          data.detectedProfile == OpenSpoolProfile.u1
+              ? 'snapmaker_u1'
+              : 'openspool',
+        UnreadableTag() => 'unknown',
+      };
+      final result = await client.reportScan(uid, format);
+      if (!mounted || generation != _readRevision) return;
+      setState(() {
+        _matchedSpool = result['matched_spool_id'] as int?;
+        _matchedFilament = result['matched_filament_id'] as int?;
+        _readerStatus =
+            '${context.tr('Считыватель Spoolman')}: ${result['reader_id']}';
+      });
+    } catch (error) {
+      if (mounted && generation == _readRevision) {
+        setState(
+          () => _readerStatus = error is SpoolmanException
+              ? error.message
+              : 'Не удалось передать чтение в Spoolman.',
+        );
+      }
+    } finally {
+      client?.close();
+    }
+  }
+
+  @override
+  void dispose() {
+    _readRevision++;
+    super.dispose();
+  }
 
   Future<void> _save() async {
     final store = context.read<RecordRepository>();
@@ -128,6 +187,7 @@ class _ScanResultState extends State<_ScanResult> {
     final uid = scan.uid;
     final os = scan is NtagScan ? (scan as NtagScan).data : null;
     final profile = os?.detectedProfile ?? OpenSpoolProfile.standard;
+    final draft = SpoolmanImportDraft.fromScan(scan, model);
     final format = switch (scan) {
       ClassicScan(:final data) => TagFormat.classic(data),
       NtagScan() => TagFormat.ntag(profile),
@@ -155,6 +215,11 @@ class _ScanResultState extends State<_ScanResult> {
                 '${os == null ? '' : '${os.ntagType.label} · '}UID $uid',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+            if (_readerStatus != null) VoNotice(_readerStatus!),
+            if (_matchedSpool != null)
+              VoNotice('Метка уже связана с катушкой #$_matchedSpool.'),
+            if (_matchedFilament != null)
+              VoNotice('Метка связана с филаментом #$_matchedFilament.'),
             const SizedBox(height: 20),
             if (format != null) ...[
               FilledButton.icon(
@@ -165,6 +230,18 @@ class _ScanResultState extends State<_ScanResult> {
               const SizedBox(height: 8),
             ],
             if (uid != null) ...[
+              if (draft != null &&
+                  _matchedSpool == null &&
+                  _matchedFilament == null) ...[
+                FilledButton.icon(
+                  onPressed: saving
+                      ? null
+                      : () => SpoolmanImportPage.open(context, draft),
+                  icon: const Icon(Icons.add_circle_outline),
+                  label: const LText('Добавить катушку в Spoolman'),
+                ),
+                const SizedBox(height: 8),
+              ],
               OutlinedButton.icon(
                 onPressed: saving
                     ? null
@@ -199,7 +276,16 @@ class _ScanResultState extends State<_ScanResult> {
                   ? null
                   : () async {
                       final next = await _scan(context);
-                      if (next != null && mounted) setState(() => scan = next);
+                      if (next != null && mounted) {
+                        _readRevision++;
+                        setState(() {
+                          scan = next;
+                          _readerStatus = null;
+                          _matchedSpool = null;
+                          _matchedFilament = null;
+                        });
+                        _reportRead();
+                      }
                     },
               icon: const Icon(Icons.nfc),
               label: LText(

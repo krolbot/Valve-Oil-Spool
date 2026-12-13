@@ -71,6 +71,63 @@ class AppTranslations {
   };
 
   static const Map<String, String> _en = {
+    'Добавить катушку в Spoolman': 'Add spool to Spoolman',
+    'Добавить катушку по NFC': 'Add spool via NFC',
+    'Считыватель Spoolman': 'Spoolman reader',
+    'Подключите Spoolman, чтобы добавить считанную катушку.':
+        'Connect Spoolman to add the scanned spool.',
+    'Подключить Spoolman': 'Connect Spoolman',
+    'Создать катушку из метки?': 'Create a spool from this tag?',
+    'Связать созданную катушку с меткой?': 'Link the new spool to this tag?',
+    'Создать катушку': 'Create spool',
+    'Связать метку': 'Link tag',
+    'Открыть катушку': 'Open spool',
+    'Подходящие филаменты в Spoolman': 'Matching filaments in Spoolman',
+    'Создать новый филамент': 'Create a new filament',
+    'Выберите производителя с таким названием':
+        'Choose the vendor with this name',
+    'Производитель (необязательно)': 'Vendor (optional)',
+    'Название филамента (необязательно)': 'Filament name (optional)',
+    'Цвета HEX через запятую (необязательно)':
+        'HEX colors, comma separated (optional)',
+    'Номинальный вес пластика, г (необязательно)':
+        'Nominal filament weight, g (optional)',
+    'Введите число больше нуля': 'Enter a number above zero',
+    'Укажите значение': 'Enter a value',
+    'Выберите филамент или создайте новый.':
+        'Select a filament or create a new one.',
+    'Выберите производителя из списка.': 'Select a vendor from the list.',
+    'Укажите цвета HEX через запятую.': 'Enter comma-separated HEX colors.',
+    'Проверили Spoolman?': 'Checked Spoolman?',
+    'Сервер мог сохранить часть данных. Проверьте производителей, филаменты и катушки перед новым добавлением.': 'The server may have saved some data. Check vendors, filaments and spools before starting again.',
+    'Начать заново': 'Start again',
+    'Проверил, начать заново': 'Checked, start again',
+    'Ответ на создание не получен. Не повторяйте добавление, пока не проверите Spoolman.':
+        'No creation response received. Check Spoolman before trying again.',
+    'Не удалось получить данные Spoolman.': 'Could not load Spoolman data.',
+    'Не удалось передать чтение в Spoolman.':
+        'Could not report scan to Spoolman.',
+    'Метка уже связана с другой записью.':
+        'This tag is already linked to another record.',
+    'Операция прервана. Проверьте Spoolman перед повтором.':
+        'Operation interrupted. Check Spoolman before trying again.',
+    'Метка связана с филаментом #': 'Tag is linked to filament #',
+    'Метка уже связана с катушкой #': 'Tag is already linked to spool #',
+    'Эта метка уже связана с катушкой #':
+        'This tag is already linked to spool #',
+    'Эта метка уже связана с филаментом #':
+        'This tag is already linked to filament #',
+    'Производитель #': 'Vendor #',
+    'Филамент #': 'Filament #',
+    'Катушка #': 'Spool #',
+    ' создана. Осталось связать метку.': ' created. Link the tag to finish.',
+    ' создан. Осталось создать катушку.':
+        ' created. Create the spool to finish.',
+    ' создан.': ' created.',
+    ' добавлена и связана с NFC-меткой.': ' added and linked to the NFC tag.',
+    ' создана без связи. Проверьте её в Spoolman.':
+        ' created without a tag link. Check it in Spoolman.',
+    'Подтверждена катушка #': 'Confirmed spool #',
     'Подключения': 'Connections',
     'Настроить Moonraker': 'Set up Moonraker',
     'Настроить отправку по Wi-Fi': 'Set up Wi-Fi sending',
@@ -80,7 +137,8 @@ class AppTranslations {
     'О приложении': 'About',
     'Настроить запись QIDI': 'Set up QIDI writing',
     'Разрешить запись QIDI': 'Allow writing QIDI tags',
-    'Valve Oil работает независимо от этой настройки.': 'This does not affect Valve Oil.',
+    'Valve Oil работает независимо от этой настройки.':
+        'This does not affect Valve Oil.',
     'Материалы QIDI': 'QIDI materials',
     'Импортированный список': 'Imported list',
     'Встроенный список': 'Built-in list',
@@ -88,12 +146,16 @@ class AppTranslations {
     'Импортировать CFG': 'Import CFG',
     'Вернуть встроенный список': 'Restore built-in list',
     'Вернуть встроенный список?': 'Restore the built-in list?',
-    'Импортированный CFG будет удалён. Сохранённые метки останутся.': 'The imported CFG will be removed. Saved tags will be kept.',
+    'Импортированный CFG будет удалён. Сохранённые метки останутся.':
+        'The imported CFG will be removed. Saved tags will be kept.',
     'Вернуть': 'Restore',
-    'В CFG нет подходящих материалов.': 'No usable materials found in the CFG file.',
-    'Не удалось импортировать CFG. Проверьте файл.': 'Could not import the CFG. Check the file.',
+    'В CFG нет подходящих материалов.':
+        'No usable materials found in the CFG file.',
+    'Не удалось импортировать CFG. Проверьте файл.':
+        'Could not import the CFG. Check the file.',
     'Проверить и сохранить': 'Check and save',
-    'Укажите IP-адрес или имя принтера без порта.': 'Enter a printer IP address or hostname without the port.',
+    'Укажите IP-адрес или имя принтера без порта.':
+        'Enter a printer IP address or hostname without the port.',
     'Порт должен быть от 1 до 65535': 'Enter a port from 1 to 65535',
     'Подключите телефон и принтер к одной сети Wi-Fi. Данные передаются по HTTP.': 'Connect the phone and printer to the same Wi-Fi network. Data is sent over HTTP.',
     'Проверить подключение': 'Check connection',
@@ -103,11 +165,14 @@ class AppTranslations {
     'Последние метки': 'Recent tags',
     'Создать метку': 'Create tag',
     'Найти по считанной метке': 'Find by scanned tag',
-    'На метке нет данных Valve Oil или QIDI.': 'No Valve Oil or QIDI data on this tag.',
+    'На метке нет данных Valve Oil или QIDI.':
+        'No Valve Oil or QIDI data on this tag.',
     'Этот тип метки не поддерживается.': 'This tag type is not supported.',
-    'На метке нет данных OpenSpool или Snapmaker U1.': 'No OpenSpool or Snapmaker U1 data on this tag.',
+    'На метке нет данных OpenSpool или Snapmaker U1.':
+        'No OpenSpool or Snapmaker U1 data on this tag.',
     'Не удалось прочитать данные. Держите метку у телефона до окончания чтения.': 'Could not read the data. Hold the tag against the phone until reading finishes.',
-    'Не удалось начать чтение. Проверьте NFC и повторите.': 'Could not start reading. Check NFC and try again.',
+    'Не удалось начать чтение. Проверьте NFC и повторите.':
+        'Could not start reading. Check NFC and try again.',
     'Сохранить на телефоне': 'Save on phone',
     'Проверить и записать': 'Review and write',
     'Данные на метке будут заменены.': 'This will replace the data on the tag.',
@@ -116,8 +181,10 @@ class AppTranslations {
     'Настроить Snapmaker U1': 'Set up Snapmaker U1',
     'Температура и параметры катушки': 'Temperature and spool details',
     'Проверьте диапазон температур.': 'Check the temperature range.',
-    'Укажите вес и диаметр больше нуля.': 'Weight and diameter must be above zero.',
-    'Введите цвета в формате #RRGGBB через запятую.': 'Enter comma-separated #RRGGBB colors.',
+    'Укажите вес и диаметр больше нуля.':
+        'Weight and diameter must be above zero.',
+    'Введите цвета в формате #RRGGBB через запятую.':
+        'Enter comma-separated #RRGGBB colors.',
     'Профиль': 'Profile',
     'Обновления приложения': 'App updates',
     'Доступно обновление': 'Update available',
