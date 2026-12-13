@@ -29,4 +29,12 @@ No dependency overrides were added. Native dependencies owned by Flutter plugins
 
 ## Android build and publication
 
-Pending exact-source GitHub Actions CI and signed APK verification. The existing build verifies package identity, universal ABIs, alignment, permanent signer and R8/JNI runtime descriptors. No release publication or physical-device action is part of this dependency update.
+Verified implementation source: `ef6e2b801df0c4c7605a51697e844ff7904c9397`, read back from `origin/main`.
+
+- [CI 49043465799](https://github.com/krolbot/Valve-Oil-Spool/actions/runs/49043465799): Linux and Windows passed. Windows now explicitly installs unzip before Flutter archive extraction.
+- [Signed APK 49044150252](https://github.com/krolbot/Valve-Oil-Spool/actions/runs/49044150252): passed, including package identity, universal ABIs, alignment, permanent signer and R8/JNI runtime descriptors.
+- Downloaded APK SHA-256: `bae998f8b82f6123fbdbe4d3da1519311e45281bb3a9796ad96dc62f79de0f6a`; independently matched build-info.json and verified ZIP integrity.
+- Signer SHA-256: `1f71687617118ec112b1570bf71d8dc39e78a9d2c9f4dd13f098678897ce2425` (unchanged).
+- Earlier build attempts failed on Maven Central HTTP 429 before compilation; the same Android source succeeded after a cooldown without repository overrides.
+
+The verification APK retains version 0.3.3+9 and is a CI artifact, not a replacement of the published 0.3.3 release. No release publication or physical-device action is part of this dependency update.
