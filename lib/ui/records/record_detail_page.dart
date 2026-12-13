@@ -323,7 +323,8 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     try {
       final request = nfc.runExclusive(
         (operation) =>
-            QidiTagService(FlutterNfcTagTransport()).write(qidi, operation),
+            QidiTagService(FlutterNfcTagTransport())
+                .write(qidi, operation: operation),
       );
       unawaited(showNfcWaitDialog(context, nfc));
       await request;

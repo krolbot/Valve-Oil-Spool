@@ -12,7 +12,7 @@ The app SHALL read supported tags in one session without a format prompt and all
 
 #### Scenario: Supported payload
 - **WHEN** the scan succeeds
-- **THEN** the result identifies the format and offers local saving
+- **THEN** the result identifies the format and offers local saving and editing with the decoded values prefilled
 
 #### Scenario: Unrecognized payload
 - **WHEN** decoding fails after acquiring a UID
@@ -24,6 +24,10 @@ The app SHALL read supported tags in one session without a format prompt and all
 
 ### Requirement: Deliberate writes
 The app SHALL show compatible hardware and payload before an explicit write from the editor or a saved record.
+
+#### Scenario: Write an edited scan
+- **WHEN** the user edits a decoded scan and confirms writing
+- **THEN** the app requests the same tag UID again, refuses a different UID before any write, writes the edited payload and checks the result
 
 #### Scenario: Review from inventory
 - **WHEN** the user prepares a tag from a spool and dismisses write confirmation

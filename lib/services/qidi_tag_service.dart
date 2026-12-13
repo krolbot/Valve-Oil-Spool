@@ -32,10 +32,17 @@ class QidiTagService {
     );
   }
 
-  Future<void> write(QidiTagData data, [NfcOperation? operation]) {
+  Future<void> write(
+    QidiTagData data, {
+    NfcOperation? operation,
+    String? expectedUid,
+  }) {
     final expected = data.toBlocks();
     return _withTag((info) async {
       _requireClassic(info);
+      if (expectedUid != null && info.spoolUid != expectedUid) {
+        throw QidiTagException('Это другая метка. Приложите считанную метку.');
+      }
       final current = await _readArea();
       if (!_isQidiArea(current)) {
         throw QidiTagException(

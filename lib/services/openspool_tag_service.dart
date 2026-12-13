@@ -121,9 +121,15 @@ class OpenSpoolTagService {
     OpenSpoolProfile profile = OpenSpoolProfile.standard,
     OpenSpoolTier tier = OpenSpoolTier.standard,
     NfcOperation? operation,
+    String? expectedUid,
   }) {
     return _withTag((info) async {
       _requireNtag(info);
+      if (expectedUid != null && info.spoolUid != expectedUid) {
+        throw OpenSpoolTagException(
+          'Это другая метка. Приложите считанную метку.',
+        );
+      }
       final layout = await _detectLayout();
       final payload =
           profile == OpenSpoolProfile.u1 &&

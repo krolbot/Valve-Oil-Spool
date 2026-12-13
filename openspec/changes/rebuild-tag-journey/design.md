@@ -10,7 +10,7 @@ Local work needs neither a printer nor a format preference. Keep existing codecs
 
 ## Decisions
 
-Use Flutter routes for editors, inventory, results and settings. Select the reader from the open transport and the profile from the payload. Pass the scanned UID to Spoolman only on request. Show the chip and data before confirmation.
+Use Flutter routes for editors, inventory, results and settings. Select the reader from the open transport and the profile from the payload. Pass the decoded payload to the existing editor directly from the scan result. Preserve the scanned UID through write confirmation and reject a different tag before mutation; unrelated writes from saved records remain unrestricted. Pass the scanned UID to Spoolman only on request. Show the chip and data before confirmation.
 
 ## Risks / Trade-offs
 

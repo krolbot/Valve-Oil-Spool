@@ -174,12 +174,15 @@ class AppTranslations {
     'На метке нет данных Valve Oil или QIDI.':
         'No Valve Oil or QIDI data on this tag.',
     'Этот тип метки не поддерживается.': 'This tag type is not supported.',
+    'Это другая метка. Приложите считанную метку.':
+        'This is a different tag. Tap the tag you scanned.',
     'На метке нет данных OpenSpool или Snapmaker U1.':
         'No OpenSpool or Snapmaker U1 data on this tag.',
     'Не удалось прочитать данные. Держите метку у телефона до окончания чтения.': 'Could not read the data. Hold the tag against the phone until reading finishes.',
     'Не удалось начать чтение. Проверьте NFC и повторите.':
         'Could not start reading. Check NFC and try again.',
     'Сохранить на телефоне': 'Save on phone',
+    'Изменить и записать': 'Edit and write',
     'Проверить и записать': 'Review and write',
     'Данные на метке будут заменены.': 'This will replace the data on the tag.',
     'Найти катушку в Spoolman': 'Find spool in Spoolman',
