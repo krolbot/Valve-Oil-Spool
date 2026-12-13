@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 
 import 'nfc_tag_transport.dart';
 
 class FlutterNfcTagTransport implements NfcTagTransport {
+  static const _discovery = MethodChannel('io.github.krolbot.vospool/nfc');
   bool _open = false;
   Future<void>? _closing;
 
@@ -12,6 +15,9 @@ class FlutterNfcTagTransport implements NfcTagTransport {
     Duration timeout = const Duration(seconds: 20),
   }) async {
     _open = true;
+    if (Platform.isAndroid) {
+      await _discovery.invokeMethod<void>('beginPoll');
+    }
     return tagInfo(await _poll(timeout));
   }
 
@@ -59,7 +65,13 @@ class FlutterNfcTagTransport implements NfcTagTransport {
     } catch (_) {
       // The tag can already be gone; closing is best-effort.
     } finally {
-      _closing = null;
+      try {
+        if (Platform.isAndroid) {
+          await _discovery.invokeMethod<void>('endPoll');
+        }
+      } finally {
+        _closing = null;
+      }
     }
   }
 

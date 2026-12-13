@@ -20,6 +20,7 @@ import '../../data/qidi/qidi_data.dart';
 import '../../data/qidi/qidi_lists_store.dart';
 import '../../data/records/record_repository.dart';
 import '../../services/qidi_tag_service.dart';
+import '../../services/spoolman_fields.dart';
 import '../nfc/nfc_wait_dialog.dart';
 
 class ClassicEditor extends StatefulWidget {
@@ -55,11 +56,30 @@ class _ClassicEditorState extends State<ClassicEditor> {
   bool get _fromExisting =>
       widget.initialData != null || widget.spoolColors != null;
 
-  void _setColors(List<String> colors) {
-    if (!_fromExisting) {
-      context.read<AppState>().qidiValveOilColors = colors;
-    } else {
-      setState(() => _colors = colors);
+  late final TextEditingController _colorCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _colorCtrl = TextEditingController(
+      text:
+          (_colors ?? context.read<AppState>().qidiValveOilColors)
+              .firstOrNull ??
+          '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _colorCtrl.dispose();
+    super.dispose();
+  }
+
+  void _rememberColor(QidiTagData data) {
+    if (!_fromExisting && data.isValveOil && data.colors.length == 1) {
+      context.read<AppState>().qidiValveOilColor = qidiRgbHex(
+        data.colors.single,
+      );
     }
   }
 
@@ -271,16 +291,50 @@ class _ClassicEditorState extends State<ClassicEditor> {
               qidiValveOilCatalog.first;
     final name =
         (fromSpool ? _name : app.qidiValveOilName) ?? material?.name ?? '';
-    final colors = (_colors ?? app.qidiValveOilColors)
-        .map(qidiRgbFromHex)
-        .toList();
+    final sourceColors = _colors ?? app.qidiValveOilColors;
+    if (sourceColors.length > 1) {
+      return VoList(
+        children: [
+          if (widget.initialData != null)
+            ClassicDetails(widget.initialData!, app.qidiModel)
+          else
+            for (final hex in sourceColors)
+              VoDataRow(label: 'Цвет', value: hex),
+          const SizedBox(height: 16),
+          VoNotice(
+            widget.initialData != null
+                ? 'Многоцветную метку нельзя менять в одноцветной форме. Сохраните исходную метку на телефоне для записи или экспорта.'
+                : 'Сохранённые цвета нельзя менять в одноцветной форме. Они останутся без изменений.',
+          ),
+          if (widget.initialData case final original?) ...[
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _saveData(original),
+              icon: const Icon(Icons.save_outlined),
+              label: const LText('Сохранить на телефоне'),
+            ),
+          ],
+          if (!_fromExisting) ...[
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: () => setState(() {
+                _colors = ['#FFFFFF'];
+                _colorCtrl.text = '#FFFFFF';
+              }),
+              child: const LText('Новая одноцветная катушка'),
+            ),
+          ],
+        ],
+      );
+    }
+    final color = singleRgbHex(_colorCtrl.text);
     final nameValid = name.trim().isNotEmpty && utf8.encode(name).length <= 28;
-    final preview = material == null || !nameValid
+    final preview = material == null || !nameValid || color == null
         ? null
         : QidiTagData.valveOil(
             filamentId: material.id,
             filamentName: name,
-            colors: colors,
+            colors: [int.parse(color.substring(1), radix: 16)],
             uid: widget.initialData?.uid,
           );
     return VoList(
@@ -319,61 +373,12 @@ class _ClassicEditorState extends State<ClassicEditor> {
           },
         ),
         const SizedBox(height: 16),
-        const LText('Цвета (до 4)'),
-        const SizedBox(height: 8),
-        for (var index = 0; index < colors.length; index++) ...[
-          OutlinedButton(
-            key: index == 0
-                ? const ValueKey('valve-oil-color-picker')
-                : ValueKey('valve-oil-color-picker-$index'),
-            onPressed: _busy ? null : () => _editValveOilColor(index, colors),
-            child: Row(
-              children: [
-                _RgbDot(color: colors[index]),
-                const SizedBox(width: 12),
-                Expanded(child: LText(qidiRgbHex(colors[index]))),
-                if (index > 0)
-                  IconButton(
-                    tooltip: context.tr('Переместить цвет вверх'),
-                    icon: const Icon(Icons.arrow_upward),
-                    onPressed: _busy
-                        ? null
-                        : () {
-                            final next = colors.map(qidiRgbHex).toList();
-                            final previous = next[index - 1];
-                            next[index - 1] = next[index];
-                            next[index] = previous;
-                            _setColors(next);
-                          },
-                  ),
-                if (colors.length > 1)
-                  IconButton(
-                    tooltip: context.tr('Удалить цвет'),
-                    onPressed: _busy
-                        ? null
-                        : () => _setColors([
-                            ...colors.take(index).map(qidiRgbHex),
-                            ...colors.skip(index + 1).map(qidiRgbHex),
-                          ]),
-                    icon: const Icon(Icons.remove_circle_outline),
-                  ),
-                const Icon(Icons.colorize_outlined),
-              ],
-            ),
-          ),
-          if (index + 1 < colors.length) const SizedBox(height: 8),
-        ],
-        if (colors.length < 4) ...[
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const ValueKey('valve-oil-add-color'),
-            onPressed: _busy
-                ? null
-                : () => _setColors([...colors.map(qidiRgbHex), '#FFFFFF']),
-            icon: const Icon(Icons.add),
-            label: const LText('Добавить цвет'),
-          ),
-        ],
+        SingleColorField(
+          key: const ValueKey('valve-oil-color-picker'),
+          controller: _colorCtrl,
+          enabled: !_busy,
+          onChanged: (_) => setState(() {}),
+        ),
         const SizedBox(height: 20),
         ..._actions(preview, available && !nfcBusy, _writeError),
       ],
@@ -389,7 +394,10 @@ class _ClassicEditorState extends State<ClassicEditor> {
       )
     else
       const VoNotice('NFC недоступен — чтение и запись метки выключены.'),
-    if (error != null) VoNotice(error, error: true),
+    if (error != null) ...[
+      const SizedBox(height: 12),
+      VoNotice(error, error: true),
+    ],
     const SizedBox(height: 8),
     OutlinedButton.icon(
       onPressed: _busy || preview == null ? null : () => _saveData(preview),
@@ -397,16 +405,6 @@ class _ClassicEditorState extends State<ClassicEditor> {
       label: const LText('Сохранить на телефоне'),
     ),
   ];
-  Future<void> _editValveOilColor(int index, List<int> colors) async {
-    final hex = await showDialog<String>(
-      context: context,
-      builder: (_) => ColorPickerDialog(selectedHex: qidiRgbHex(colors[index])),
-    );
-    if (hex == null || !mounted) return;
-    final next = colors.map(qidiRgbHex).toList();
-    next[index] = hex;
-    _setColors(next);
-  }
 
   Future<void> _write(QidiTagData data) async {
     final model = context.read<AppState>().qidiModel;
@@ -448,6 +446,7 @@ class _ClassicEditorState extends State<ClassicEditor> {
       if (widget.expectedUid != null) {
         Navigator.pop(context, data);
       } else {
+        _rememberColor(data);
         _showMessage('Метка записана и проверена');
       }
     } on NfcWaitCancelledException {
@@ -473,6 +472,7 @@ class _ClassicEditorState extends State<ClassicEditor> {
       if (!mounted) {
         return;
       }
+      _rememberColor(data);
       RecordDetailPage.afterSave(context, record);
     } catch (e) {
       if (mounted) {
@@ -489,26 +489,6 @@ class _ClassicEditorState extends State<ClassicEditor> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: LText(text)));
-  }
-}
-
-class _RgbDot extends StatelessWidget {
-  const _RgbDot({required this.color});
-
-  final int color;
-  static const double size = 18;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: Color(0xFF000000 | color),
-        shape: BoxShape.circle,
-        border: Border.all(color: Theme.of(context).colorScheme.outline),
-      ),
-    );
   }
 }
 
