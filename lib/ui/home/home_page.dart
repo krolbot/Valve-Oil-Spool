@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -28,9 +29,11 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+  static const _discovery = MethodChannel('io.github.krolbot.vospool/nfc');
   StreamSubscription<NFCTag>? _discoveredTags;
   bool _reading = false;
   bool _readingDiscovered = false;
+  bool _discoveryEnabled = false;
 
   @override
   void initState() {
@@ -41,6 +44,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         (tag) => unawaited(_readDiscoveredTag(tag)),
       );
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!Platform.isAndroid) return;
+    final app = context.watch<AppState>();
+    final enabled =
+        ModalRoute.isCurrentOf(context) == true &&
+        app.isLoaded &&
+        !app.loadFailed;
+    if (enabled == _discoveryEnabled) return;
+    _discoveryEnabled = enabled;
+    unawaited(_discovery.invokeMethod<void>('setDiscoveryEnabled', enabled));
   }
 
   Future<void> _runRead(Future<void> Function() read) async {
@@ -80,6 +97,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (_discoveryEnabled) {
+      unawaited(_discovery.invokeMethod<void>('setDiscoveryEnabled', false));
+    }
     _discoveredTags?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();

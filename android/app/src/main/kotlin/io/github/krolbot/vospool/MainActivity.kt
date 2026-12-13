@@ -18,9 +18,10 @@ class MainActivity : FlutterActivity() {
     private var discoveryComplete = false
     private var polling = false
     private var resumed = false
+    private var discoveryEnabled = false
 
     private fun enableDiscovery() {
-        if (!resumed || polling) return
+        if (!resumed || polling || !discoveryEnabled) return
         val adapter = NfcAdapter.getDefaultAdapter(this) ?: return
         val intent = Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(
@@ -62,7 +63,7 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         val tag = intent.getParcelableExtra<Tag>(NfcAdapter.EXTRA_TAG) ?: return
         val active = discoveredTag
-        if (polling || (active != null &&
+        if (!discoveryEnabled || polling || (active != null &&
             (!discoveryComplete || tag.id.contentEquals(active.id)))) return
         discoveredTag = tag
         discoveryComplete = false
@@ -76,6 +77,20 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NFC_CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "setDiscoveryEnabled" -> {
+                        val enabled = call.arguments as? Boolean
+                        if (enabled == null) {
+                            result.error("invalid_argument", "Expected a boolean", null)
+                        } else {
+                            discoveryEnabled = enabled
+                            if (enabled) {
+                                enableDiscovery()
+                            } else if (resumed && !polling) {
+                                NfcAdapter.getDefaultAdapter(this)?.disableForegroundDispatch(this)
+                            }
+                            result.success(null)
+                        }
+                    }
                     "completeDiscovery" -> {
                         if (!polling) discoveredTag?.let(::completeTag)
                         result.success(null)
