@@ -1,0 +1,735 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../app_state.dart';
+import '../../services/spoolman_client.dart';
+import '../../services/spoolman_import_draft.dart';
+import '../../services/spoolman_import_journal.dart';
+import '../widgets/l_text.dart';
+import '../widgets/vo_design.dart';
+import 'spoolman_connection.dart';
+import 'spoolman_page.dart';
+
+class SpoolmanImportPage extends StatefulWidget {
+  const SpoolmanImportPage({required this.draft, super.key});
+  final SpoolmanImportDraft draft;
+
+  static Future<void> open(BuildContext context, SpoolmanImportDraft draft) =>
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => SpoolmanImportPage(draft: draft),
+        ),
+      );
+
+  @override
+  State<SpoolmanImportPage> createState() => _SpoolmanImportPageState();
+}
+
+class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
+  SpoolmanClient? _client;
+  SpoolmanImportJournal? _journal;
+  SpoolmanImportProgress _progress = const SpoolmanImportProgress();
+  Map<String, dynamic>? _owner;
+  Map<String, dynamic>? _result;
+  String? _readerId;
+  List<Map<String, dynamic>> _vendors = [];
+  List<Map<String, dynamic>> _candidates = [];
+  bool _loading = true;
+  bool _saving = false;
+  bool _createNew = false;
+  int? _selectedFilamentId;
+  int? _selectedVendorId;
+  String? _error;
+  int _revision = 0;
+  final _form = GlobalKey<FormState>();
+  late final _vendor = TextEditingController(text: widget.draft.vendor);
+  late final _name = TextEditingController(text: widget.draft.name);
+  late final _material = TextEditingController(text: widget.draft.material);
+  late final _color = TextEditingController(
+    text: widget.draft.colors.join(','),
+  );
+  late final _density = TextEditingController();
+  late final _diameter = TextEditingController(
+    text: widget.draft.diameter?.toString() ?? '',
+  );
+  late final _weight = TextEditingController(
+    text: widget.draft.weight?.toString() ?? '',
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _revision++;
+    _client?.close();
+    for (final controller in [
+      _vendor,
+      _name,
+      _material,
+      _color,
+      _density,
+      _diameter,
+      _weight,
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  String get uid => widget.draft.uid;
+
+  static int _id(Map<String, dynamic> item) {
+    final value = item['id'];
+    if (value is! int || value <= 0) {
+      throw SpoolmanException(
+        'Spoolman вернул запись без номера. Проверьте данные на сервере.',
+      );
+    }
+    return value;
+  }
+
+  Future<void> _load() async {
+    if (_saving) return;
+    final generation = ++_revision;
+    _client?.close();
+    _client = null;
+    _journal = null;
+    _owner = null;
+    _result = null;
+    _readerId = null;
+    final url = context.read<AppState>().moonrakerUrl;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    if (url.isEmpty) {
+      setState(() => _loading = false);
+      return;
+    }
+    SpoolmanClient? client;
+    try {
+      final key = await SpoolmanConnection.savedKey(url);
+      if (!mounted || generation != _revision) return;
+      client = SpoolmanClient(baseUrl: url, apiKey: key);
+      _client = client;
+      final journal = SpoolmanImportJournal(url, uid);
+      final progress = await journal.read();
+      final reported = await client.reportScan(uid, widget.draft.format);
+      final owner = await client.tagOwner(uid);
+      if (!mounted || generation != _revision) return;
+      if (owner != null &&
+          owner['kind'] == 'spool' &&
+          owner['id'] == progress.spoolId) {
+        await journal.clear();
+      }
+      if (!mounted || generation != _revision) return;
+      final vendors =
+          owner == null && !progress.uncertain && progress.spoolId == null
+          ? await client.vendors()
+          : <Map<String, dynamic>>[];
+      final filaments =
+          owner == null && !progress.uncertain && progress.spoolId == null
+          ? await client.filaments()
+          : <Map<String, dynamic>>[];
+      if (!mounted || generation != _revision) return;
+      final draft = widget.draft;
+      final candidates = filaments.where((item) {
+        final vendor = item['vendor'];
+        final vendorName = vendor is Map ? '${vendor['name'] ?? ''}' : '';
+        final colors = '${item['multi_color_hexes'] ?? item['color_hex'] ?? ''}'
+            .toUpperCase();
+        final expectedColors = draft.colors.join(',').toUpperCase();
+        return '${item['material'] ?? ''}'.toLowerCase() ==
+                draft.material.toLowerCase() &&
+            (draft.name.isEmpty ||
+                '${item['name'] ?? ''}'.toLowerCase() ==
+                    draft.name.toLowerCase()) &&
+            (draft.vendor.isEmpty ||
+                vendorName.toLowerCase() == draft.vendor.toLowerCase()) &&
+            (expectedColors.isEmpty || colors == expectedColors) &&
+            (draft.diameter == null || item['diameter'] == draft.diameter) &&
+            (draft.weight == null || item['weight'] == draft.weight);
+      }).toList();
+      setState(() {
+        _journal = journal;
+        _readerId = reported['reader_id'] as String?;
+        _progress = owner != null && owner['id'] == progress.spoolId
+            ? const SpoolmanImportProgress()
+            : progress;
+        _owner = owner;
+        _vendors = vendors;
+        _candidates = candidates;
+        _createNew = candidates.isEmpty || progress.vendorId != null;
+        _selectedFilamentId = null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted && generation == _revision) {
+        setState(() {
+          _loading = false;
+          _error = e is SpoolmanException
+              ? e.message
+              : 'Не удалось получить данные Spoolman.';
+        });
+      } else {
+        client?.close();
+      }
+    }
+  }
+
+  Future<void> _setup() async {
+    final saved = await SpoolmanConnection.open(context);
+    if (mounted && saved == true) await _load();
+  }
+
+  String? _positive(String? value) {
+    final parsed = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+    return parsed == null || !parsed.isFinite || parsed <= 0
+        ? context.tr('Введите число больше нуля')
+        : null;
+  }
+
+  double? _number(String value) =>
+      double.tryParse(value.trim().replaceAll(',', '.'));
+
+  String? _text(String? value) =>
+      (value ?? '').trim().isEmpty ? context.tr('Укажите значение') : null;
+
+  List<String> _colors() {
+    final raw = _color.text.trim();
+    if (raw.isEmpty) return [];
+    final colors = raw
+        .split(',')
+        .map((part) => part.trim().replaceAll('#', '').toUpperCase())
+        .toList();
+    if (colors.any(
+      (part) => !RegExp(r'^[0-9A-F]{6}([0-9A-F]{2})?$').hasMatch(part),
+    )) {
+      throw SpoolmanException('Укажите цвета HEX через запятую.');
+    }
+    return colors;
+  }
+
+  Future<void> _commit() async {
+    if (_saving ||
+        _loading ||
+        _client == null ||
+        _journal == null ||
+        _owner != null ||
+        _progress.uncertain) {
+      return;
+    }
+    if (_progress.spoolId == null &&
+        _progress.filamentId == null &&
+        (_createNew
+            ? !(_form.currentState?.validate() ?? false)
+            : _selectedFilamentId == null)) {
+      setState(() => _error = 'Выберите филамент или создайте новый.');
+      return;
+    }
+    if (_createNew &&
+        _progress.vendorId == null &&
+        _progress.filamentId == null &&
+        _vendor.text.trim().isNotEmpty) {
+      final matches = _matchingVendors();
+      if (matches.length > 1 && _selectedVendorId == null) {
+        setState(() => _error = 'Выберите производителя из списка.');
+        return;
+      }
+    }
+    final label = _progress.spoolId == null
+        ? 'Создать катушку из метки?'
+        : 'Связать созданную катушку с меткой?';
+    final chosen = _candidates.where(
+      (item) => item['id'] == _selectedFilamentId,
+    );
+    final details = _progress.spoolId != null
+        ? 'UID $uid → #${_progress.spoolId}'
+        : _progress.filamentId != null
+        ? 'UID $uid · ${context.tr('Филамент')} #${_progress.filamentId}'
+        : _createNew
+        ? 'UID $uid\n${_vendor.text.trim()} ${_material.text.trim()} ${_name.text.trim()}\n${_color.text.trim()} · ${_diameter.text.trim()} ${context.tr('мм')}${_weight.text.trim().isEmpty ? '' : ' · ${_weight.text.trim()} ${context.tr('г')}'}'
+        : 'UID $uid\n${context.tr('Филамент')} #$_selectedFilamentId · ${chosen.first['name'] ?? chosen.first['material']}';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: LText(label),
+        content: Text(details),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const LText('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: LText(
+              _progress.spoolId == null ? 'Создать катушку' : 'Связать метку',
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final client = _client!;
+    final journal = _journal!;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final owner = await client.tagOwner(uid);
+      if (owner != null) {
+        if (owner['kind'] == 'spool' && owner['id'] == _progress.spoolId) {
+          final result = await client.spool(_progress.spoolId!);
+          await journal.clear();
+          if (mounted) {
+            setState(() {
+              _result = result;
+              _progress = const SpoolmanImportProgress();
+            });
+          }
+          return;
+        }
+        if (mounted) {
+          setState(() {
+            _owner = owner;
+            _error = 'Метка уже связана с другой записью.';
+          });
+        }
+        return;
+      }
+      var progress = _progress;
+      final previousSpool = progress.spoolId == null
+          ? null
+          : await client.spool(progress.spoolId!);
+      final previousFilament = previousSpool?['filament'];
+      var filamentId =
+          progress.filamentId ??
+          (previousFilament is Map ? previousFilament['id'] as int? : null) ??
+          (_createNew ? null : _selectedFilamentId);
+      if (filamentId == null) {
+        final vendorName = _vendor.text.trim();
+        int? vendorId = progress.vendorId;
+        if (vendorId == null && vendorName.isNotEmpty) {
+          final exact = (await client.vendors())
+              .where(
+                (v) =>
+                    '${v['name'] ?? ''}'.toLowerCase() ==
+                    vendorName.toLowerCase(),
+              )
+              .toList();
+          if (exact.isNotEmpty) {
+            if (exact.length != 1 &&
+                !exact.any((v) => v['id'] == _selectedVendorId)) {
+              throw SpoolmanException('Выберите производителя из списка.');
+            }
+            vendorId = _selectedVendorId ?? _id(exact.single);
+          } else {
+            final created = await _createPost(
+              () => client.createVendor(vendorName),
+              progress,
+            );
+            vendorId = _id(created);
+            progress = progress.copyWith(vendorId: vendorId, uncertain: false);
+            await journal.save(progress);
+            _progress = progress;
+          }
+        }
+        final colors = _colors();
+        final material = _material.text.trim();
+        final name = _name.text.trim();
+        final body = <String, dynamic>{
+          'material': material,
+          'density': _number(_density.text),
+          'diameter': _number(_diameter.text),
+          if (name.isNotEmpty) 'name': name,
+          'vendor_id': ?vendorId,
+          if (colors.length == 1) 'color_hex': colors.single,
+          if (colors.length > 1) 'multi_color_hexes': colors.join(','),
+          'weight': ?_number(_weight.text),
+          if (widget.draft.nozzleTemperature != null)
+            'settings_extruder_temp': widget.draft.nozzleTemperature,
+          if (widget.draft.bedTemperature != null)
+            'settings_bed_temp': widget.draft.bedTemperature,
+        };
+        final created = await _createPost(
+          () => client.createFilament(body),
+          progress,
+        );
+        filamentId = _id(created);
+        progress = progress.copyWith(filamentId: filamentId, uncertain: false);
+        await journal.save(progress);
+        _progress = progress;
+      } else {
+        await client.filament(filamentId);
+      }
+      if (progress.spoolId == null) {
+        final resolvedFilamentId = filamentId;
+        final filament = await client.filament(resolvedFilamentId);
+        final initialWeight = widget.draft.weight == null
+            ? null
+            : filament['weight'] as num?;
+        final created = await _createPost(
+          () => client.createSpool(
+            resolvedFilamentId,
+            initialWeight: initialWeight,
+          ),
+          progress,
+        );
+        final spoolId = _id(created);
+        progress = progress.copyWith(spoolId: spoolId, uncertain: false);
+        await journal.save(progress);
+        _progress = progress;
+      }
+      // A retry only reaches the idempotent link, never another spool create.
+      final latest = await client.tagOwner(uid);
+      if (latest != null) {
+        throw SpoolmanException(
+          'Метка уже связана с другой записью. Катушка #${progress.spoolId} создана без связи.',
+        );
+      }
+      final result = await client.linkPhysicalTag(
+        progress.spoolId!,
+        uid,
+        format: widget.draft.format,
+      );
+      await journal.clear();
+      if (mounted) {
+        setState(() {
+          _result = result;
+          _progress = const SpoolmanImportProgress();
+        });
+      }
+    } on SpoolmanException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () =>
+              _error = 'Операция прервана. Проверьте Spoolman перед повтором.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<Map<String, dynamic>> _createPost(
+    Future<Map<String, dynamic>> Function() action,
+    SpoolmanImportProgress progress,
+  ) async {
+    final journal = _journal!;
+    await journal.save(progress.copyWith(uncertain: true));
+    _progress = progress.copyWith(uncertain: true);
+    try {
+      return await action();
+    } on SpoolmanException catch (error) {
+      if (!error.writeUncertain) {
+        await journal.save(progress);
+        _progress = progress;
+      }
+      rethrow;
+    }
+  }
+
+  List<Map<String, dynamic>> _matchingVendors() => _vendors
+      .where(
+        (item) =>
+            '${item['name'] ?? ''}'.toLowerCase() ==
+            _vendor.text.trim().toLowerCase(),
+      )
+      .toList();
+
+  Future<void> _clearUncertain() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const LText('Проверили Spoolman?'),
+        content: const LText(
+          'Сервер мог сохранить часть данных. Проверьте производителей, филаменты и катушки перед новым добавлением.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const LText('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const LText('Начать заново'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _journal!.clear();
+      if (mounted) await _load();
+    } on SpoolmanException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: Scaffold(
+      appBar: AppBar(title: const LText('Добавить катушку в Spoolman')),
+      body: SafeArea(
+        top: false,
+        child: VoList(
+          children: [
+            if (_loading || _saving) const LinearProgressIndicator(),
+            if (_error != null) VoNotice(_error!, error: true),
+            if (_loading) const SizedBox(height: 32),
+            if (!_loading && _client == null) ...[
+              const LText(
+                'Подключите Spoolman, чтобы добавить считанную катушку.',
+              ),
+              FilledButton(
+                onPressed: _setup,
+                child: const LText('Подключить Spoolman'),
+              ),
+            ] else if (!_loading && _error != null && _journal == null)
+              TextButton(onPressed: _load, child: const LText('Повторить'))
+            else if (!_loading && _result != null) ...[
+              if (_readerId != null)
+                VoDataRow(
+                  label: context.tr('Считыватель Spoolman'),
+                  value: _readerId!,
+                ),
+              LText(
+                'Катушка #${_result!['id']} добавлена и связана с NFC-меткой.',
+              ),
+              FilledButton(
+                onPressed: () => SpoolmanPage.open(context, uid: uid),
+                child: const LText('Открыть катушку'),
+              ),
+            ] else if (!_loading && _owner != null) ...[
+              if (_readerId != null)
+                VoDataRow(
+                  label: context.tr('Считыватель Spoolman'),
+                  value: _readerId!,
+                ),
+              LText(
+                _owner!['kind'] == 'spool'
+                    ? 'Эта метка уже связана с катушкой #${_owner!['id']}.'
+                    : 'Эта метка уже связана с филаментом #${_owner!['id']}.',
+              ),
+              if (_progress.spoolId != null &&
+                  _owner!['id'] != _progress.spoolId)
+                LText(
+                  'Катушка #${_progress.spoolId} создана без связи. Проверьте её в Spoolman.',
+                ),
+              if (_owner!['kind'] == 'spool')
+                OutlinedButton(
+                  onPressed: () => SpoolmanPage.open(context, uid: uid),
+                  child: const LText('Открыть катушку'),
+                ),
+            ] else if (!_loading && _progress.uncertain) ...[
+              const LText(
+                'Ответ на создание не получен. Не повторяйте добавление, пока не проверите Spoolman.',
+              ),
+              if (_progress.spoolId != null)
+                LText('Подтверждена катушка #${_progress.spoolId}.'),
+              OutlinedButton(
+                onPressed: _clearUncertain,
+                child: const LText('Проверил, начать заново'),
+              ),
+            ] else if (!_loading && _journal != null) ...[
+              if (_readerId != null)
+                VoDataRow(
+                  label: context.tr('Считыватель Spoolman'),
+                  value: _readerId!,
+                ),
+              VoDataRow(label: context.tr('UID'), value: uid),
+              VoDataRow(
+                label: context.tr('Материал'),
+                value: widget.draft.material.isEmpty
+                    ? '—'
+                    : widget.draft.material,
+              ),
+              if (widget.draft.vendor.isNotEmpty)
+                VoDataRow(
+                  label: context.tr('Производитель'),
+                  value: widget.draft.vendor,
+                ),
+              if (widget.draft.name.isNotEmpty)
+                VoDataRow(
+                  label: context.tr('Название'),
+                  value: widget.draft.name,
+                ),
+              if (widget.draft.colors.isNotEmpty)
+                VoDataRow(
+                  label: context.tr('Цвет'),
+                  value: widget.draft.colors.join(', '),
+                ),
+              if (widget.draft.weight != null)
+                VoDataRow(
+                  label: context.tr('Номинальный вес пластика, г'),
+                  value: '${widget.draft.weight}',
+                ),
+              if (_progress.spoolId != null) ...[
+                LText(
+                  'Катушка #${_progress.spoolId} создана. Осталось связать метку.',
+                ),
+                FilledButton(
+                  onPressed: _saving ? null : _commit,
+                  child: const LText('Связать метку'),
+                ),
+              ] else if (_progress.filamentId != null) ...[
+                LText(
+                  'Филамент #${_progress.filamentId} создан. Осталось создать катушку.',
+                ),
+                FilledButton(
+                  onPressed: _saving ? null : _commit,
+                  child: const LText('Создать катушку'),
+                ),
+              ] else ...[
+                if (_progress.vendorId != null)
+                  LText('Производитель #${_progress.vendorId} создан.'),
+                if (_candidates.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  const LText('Подходящие филаменты в Spoolman'),
+                  for (final item in _candidates)
+                    ListTile(
+                      selected: !_createNew && _selectedFilamentId == _id(item),
+                      leading: Icon(
+                        !_createNew && _selectedFilamentId == _id(item)
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                      ),
+                      title: Text(
+                        '#${item['id']} ${item['name'] ?? item['material'] ?? ''}',
+                      ),
+                      subtitle: Text(
+                        '${(item['vendor'] as Map?)?['name'] ?? '—'} · ${item['diameter']} мм · ${item['density']} г/см³',
+                      ),
+                      onTap: _saving || _progress.vendorId != null
+                          ? null
+                          : () => setState(() {
+                              _createNew = false;
+                              _selectedFilamentId = _id(item);
+                              _error = null;
+                            }),
+                    ),
+                  TextButton(
+                    onPressed: _saving || _progress.vendorId != null
+                        ? null
+                        : () => setState(() {
+                            _createNew = true;
+                            _selectedFilamentId = null;
+                            _error = null;
+                          }),
+                    child: const LText('Создать новый филамент'),
+                  ),
+                ],
+                if (_createNew)
+                  Form(
+                    key: _form,
+                    child: Column(
+                      children: [
+                        TextFormField(
+                          controller: _vendor,
+                          enabled: _progress.vendorId == null,
+                          maxLength: 64,
+                          decoration: InputDecoration(
+                            labelText: context.tr(
+                              'Производитель (необязательно)',
+                            ),
+                          ),
+                          onChanged: (_) =>
+                              setState(() => _selectedVendorId = null),
+                        ),
+                        if (_matchingVendors().length > 1) ...[
+                          const LText(
+                            'Выберите производителя с таким названием',
+                          ),
+                          for (final vendor in _matchingVendors())
+                            ListTile(
+                              title: Text('#${vendor['id']} ${vendor['name']}'),
+                              selected: _selectedVendorId == _id(vendor),
+                              onTap: () => setState(
+                                () => _selectedVendorId = _id(vendor),
+                              ),
+                            ),
+                        ],
+                        TextFormField(
+                          controller: _material,
+                          maxLength: 64,
+                          validator: _text,
+                          decoration: InputDecoration(
+                            labelText: context.tr('Материал'),
+                          ),
+                        ),
+                        TextFormField(
+                          controller: _name,
+                          maxLength: 64,
+                          decoration: InputDecoration(
+                            labelText: context.tr(
+                              'Название филамента (необязательно)',
+                            ),
+                          ),
+                        ),
+                        TextFormField(
+                          controller: _color,
+                          decoration: InputDecoration(
+                            labelText: context.tr(
+                              'Цвета HEX через запятую (необязательно)',
+                            ),
+                          ),
+                        ),
+                        TextFormField(
+                          controller: _density,
+                          validator: _positive,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: context.tr('Плотность, г/см³'),
+                          ),
+                        ),
+                        TextFormField(
+                          controller: _diameter,
+                          validator: _positive,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: context.tr('Диаметр, мм'),
+                          ),
+                        ),
+                        TextFormField(
+                          controller: _weight,
+                          validator: (value) => (value ?? '').trim().isEmpty
+                              ? null
+                              : _positive(value),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: context.tr(
+                              'Номинальный вес пластика, г (необязательно)',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: _saving ? null : _commit,
+                  child: const LText('Создать катушку'),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}

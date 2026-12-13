@@ -1,12 +1,19 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SpoolmanException implements Exception {
-  SpoolmanException(this.message, {this.statusCode});
+  SpoolmanException(
+    this.message, {
+    this.statusCode,
+    this.writeUncertain = false,
+  });
   final String message;
   final int? statusCode;
+  final bool writeUncertain;
   @override
   String toString() => message;
 }
@@ -107,6 +114,122 @@ class SpoolmanClient {
       _object(await _proxy('GET', '/v1/filament/$id'));
   Future<Map<String, dynamic>> vendor(int id) async =>
       _object(await _proxy('GET', '/v1/vendor/$id'));
+
+  static Future<String> readerId() async {
+    const key = 'spoolman_reader_id';
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(key);
+    if (saved != null && RegExp(r'^vo-spool-[0-9a-f]{24}$').hasMatch(saved)) {
+      return saved;
+    }
+    final random = Random.secure();
+    final id =
+        'vo-spool-${List.generate(12, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+    if (!await prefs.setString(key, id)) {
+      throw SpoolmanException('Не удалось сохранить номер NFC-считывателя.');
+    }
+    return id;
+  }
+
+  Future<Map<String, dynamic>> reportScan(String uid, String format) async {
+    _validateTagUid(uid);
+    final id = await readerId();
+    return _object(
+      await _proxy(
+        'POST',
+        '/v1/tag/scan',
+        body: {
+          'uid': uid,
+          'format': format,
+          'reader_id': id,
+          'name': 'VO Spool',
+          'create': false,
+        },
+      ),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _inventory(
+    String entity, {
+    Map<String, String>? query,
+  }) async {
+    final all = <Map<String, dynamic>>[];
+    while (true) {
+      final result = await _proxy(
+        'GET',
+        '/v1/$entity',
+        query: {...?query, 'limit': '100', 'offset': '${all.length}'},
+      );
+      final value = result.response;
+      if (value is! List || value.any((item) => item is! Map)) {
+        throw SpoolmanException('Spoolman вернул некорректный список.');
+      }
+      all.addAll(value.map((item) => Map<String, dynamic>.from(item as Map)));
+      if (value.length < 100) return all;
+      if (all.length >= 10000) {
+        throw SpoolmanException(
+          'Слишком много филаментов или производителей. Уточните данные в Spoolman.',
+        );
+      }
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> vendors() => _inventory('vendor');
+  Future<List<Map<String, dynamic>>> filaments() => _inventory('filament');
+
+  Future<Map<String, dynamic>?> tagOwner(String uid) async {
+    _validateTagUid(uid);
+    final spoolsByUid = await spools(tag: uid, includeArchived: true, limit: 2);
+    final filamentsByUid = await _inventory('filament', query: {'tag': uid});
+    if (spoolsByUid.items.length > 1 ||
+        filamentsByUid.length > 1 ||
+        (spoolsByUid.items.isNotEmpty && filamentsByUid.isNotEmpty)) {
+      throw SpoolmanException(
+        'Метка связана с несколькими записями. Проверьте Spoolman.',
+      );
+    }
+    if (spoolsByUid.items.isNotEmpty) {
+      return {'kind': 'spool', 'id': spoolsByUid.items.single['id']};
+    }
+    if (filamentsByUid.isNotEmpty) {
+      return {'kind': 'filament', 'id': filamentsByUid.single['id']};
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>> createVendor(String name) =>
+      _objectFromCreate('vendor', {'name': name});
+
+  Future<Map<String, dynamic>> createFilament(Map<String, dynamic> body) =>
+      _objectFromCreate('filament', body);
+
+  Future<Map<String, dynamic>> createSpool(
+    int filamentId, {
+    num? initialWeight,
+  }) => _objectFromCreate('spool', {
+    'filament_id': filamentId,
+    'initial_weight': ?initialWeight,
+  });
+
+  Future<Map<String, dynamic>> _objectFromCreate(
+    String entity,
+    Map<String, dynamic> body,
+  ) => _objectFromProxy('POST', '/v1/$entity', body);
+
+  Future<Map<String, dynamic>> _objectFromProxy(
+    String method,
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final result = await _proxy(method, path, body: body);
+    if (result.response is! Map || (result.response as Map)['id'] is! int) {
+      throw SpoolmanException(
+        'Сервер не подтвердил номер созданной записи. Проверьте Spoolman.',
+        writeUncertain: true,
+      );
+    }
+    return _object(result);
+  }
 
   Future<List<Map<String, dynamic>>> fields(String entity) async {
     final result = await _proxy('GET', '/v1/field/$entity');
@@ -334,6 +457,7 @@ class SpoolmanClient {
     Map<String, dynamic>? body,
   }) async {
     if (_closed) throw StateError('Client is closed.');
+    final write = method != 'GET' && body?['request_method'] != 'GET';
     final endpointUri = Uri.parse(endpoint);
     final path =
         '${_base.path.replaceFirst(RegExp(r'/$'), '')}${endpointUri.path}';
@@ -389,7 +513,10 @@ class SpoolmanClient {
         );
       }
       if (decoded is! Map) {
-        throw SpoolmanException('Moonraker вернул некорректный ответ.');
+        throw SpoolmanException(
+          'Moonraker вернул некорректный ответ.',
+          writeUncertain: write,
+        );
       }
       final map = Map<String, dynamic>.from(decoded);
       if (map['error'] != null) {
@@ -403,14 +530,19 @@ class SpoolmanClient {
         method == 'GET' || body?['request_method'] == 'GET'
             ? 'Принтер не ответил вовремя.'
             : 'Ответ на запись не получен. Обновите данные перед повтором: изменение могло сохраниться.',
+        writeUncertain: write,
       );
     } on FormatException {
-      throw SpoolmanException('Принтер вернул некорректный ответ.');
+      throw SpoolmanException(
+        'Принтер вернул некорректный ответ.',
+        writeUncertain: write,
+      );
     } on SpoolmanException {
       rethrow;
     } catch (_) {
       throw SpoolmanException(
         'Не удалось подключиться к принтеру. Проверьте адрес Moonraker.',
+        writeUncertain: write,
       );
     }
   }

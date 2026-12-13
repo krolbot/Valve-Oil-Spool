@@ -12,7 +12,7 @@ Read and write filament tags with your phone's NFC: Valve Oil, OpenSpool and Sna
 
 - **Valve Oil:** material catalog, search by name and manufacturer, up to four colors per tag.
 - **OpenSpool and Snapmaker U1:** NTAG215/216 read/write and Wi-Fi sending to U1.
-- **Spoolman:** find and edit spools, link NFC tags and assign printer slots.
+- **Spoolman:** report phone NFC scans to paired readers, import tagged spools, find and edit inventory, and assign printer slots.
 - **Saved tags:** rewrite, rename, import and export `.bin` files.
 - **Legacy QIDI:** optional mode with CFG import, enabled in Settings.
 - Russian and English interface; app updates from GitHub Releases.
@@ -26,7 +26,7 @@ Read and write filament tags with your phone's NFC: Valve Oil, OpenSpool and Sna
 
 ## Tags
 
-With the home screen open, hold a tag against the phone to read it without tapping a button. **Read tag** also starts a timed scan. VO Spool detects the format; save the result or find the spool in Spoolman without scanning again.
+With the home screen open, hold a tag against the phone to read it without tapping a button. **Read tag** also starts a timed scan. VO Spool detects the format; save the result, find an existing spool or add a new spool from the decoded tag without scanning again.
 
 **Write tag** — choose the format, material and color. Tap **Review and write**, check the data and confirm. Hold the tag in place until verification finishes.
 
@@ -37,6 +37,8 @@ For Wi-Fi sending, set the address and port in **Settings → Snapmaker U1**. Se
 ## Spoolman
 
 Enter the printer's Moonraker address in **Spoolman**, for example `http://<printer-ip>:7125`. Moonraker must have its Spoolman integration configured.
+
+When connected, each physical scan is reported to Spoolman with a stable reader ID shown on the result screen. To add an unlinked spool, select **Add spool to Spoolman**, review the tag's fields, select an existing filament or supply the required density and diameter for a new one, then confirm. The NFC tag itself is not rewritten.
 
 [Connection, NFC lookup and spool assignment](docs/spoolman.md).
 
