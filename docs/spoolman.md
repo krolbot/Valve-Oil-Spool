@@ -61,10 +61,8 @@ Choose **Link NFC tag**, hold the physical tag against the phone, and confirm th
 
 This link does **not** substitute for Valve Oil's Box/slot association.
 
-## Contract and verification
+## API references
 
 - [Spoolman models and API, pinned source](https://github.com/Donkie/Spoolman/tree/ff8efd517b76a4b2783f29c89e9b9fbcd8cd167b/spoolman/api/v1)
 - [Valve Oil printer association, pinned source](https://github.com/thelegendtubaguy/Valve-Oil/blob/9ea63df9679431e5aa717a3b032ca28de27a7c21/installer/klipper/extras/spoolman.py)
 - [Moonraker integration API](https://moonraker.readthedocs.io/en/latest/external_api/integrations/)
-
-`test/fixtures/spoolman-fields.json` records the pinned upstream field inventory. Tests compare it with the editor fields and labels, exercise proxy and mutation contracts with synthetic HTTP responses, and render the actual Flutter widgets in Russian and English at narrow widths and enlarged text sizes. These checks do not claim a physical NFC write, printer assignment or real consumption report was performed.

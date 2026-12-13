@@ -1,5 +1,7 @@
 # In-app update verification
 
+Historical evidence for the revisions below. The agent-written tests, fixtures, emulator driver and dedicated verification workflow have since been removed at the project owner's request. They are not part of the current verification setup; see `AGENTS.md` for the no-new-tests rule.
+
 ## Application source and artifact
 
 Application source: `f733ef4491bf199481a6da7533d9a9eb1f50cd14`.
