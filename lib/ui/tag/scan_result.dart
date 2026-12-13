@@ -180,6 +180,15 @@ class _ScanResultState extends State<_ScanResult> {
     }
   }
 
+  Future<void> _editAndWrite() async {
+    final updated = await startWrite(context, scan: scan);
+    if (updated == null || !mounted) return;
+    setState(() => scan = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: LText('Метка записана и проверена')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final nfc = context.watch<NfcService>();
@@ -225,6 +234,12 @@ class _ScanResultState extends State<_ScanResult> {
             const SizedBox(height: 20),
             if (format != null) ...[
               FilledButton.icon(
+                onPressed: saving ? null : _editAndWrite,
+                icon: const Icon(Icons.edit_outlined),
+                label: const LText('Изменить и записать'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
                 onPressed: saving ? null : _save,
                 icon: const Icon(Icons.save_outlined),
                 label: const LText('Сохранить на телефоне'),

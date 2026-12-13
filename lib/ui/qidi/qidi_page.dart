@@ -27,11 +27,15 @@ class ClassicEditor extends StatefulWidget {
     required this.format,
     this.spoolName,
     this.spoolColors,
+    this.initialData,
+    this.expectedUid,
     super.key,
   });
   final QidiTagFormat format;
   final String? spoolName;
   final List<String>? spoolColors;
+  final QidiTagData? initialData;
+  final String? expectedUid;
   @override
   State<ClassicEditor> createState() => _ClassicEditorState();
 }
@@ -39,12 +43,20 @@ class ClassicEditor extends StatefulWidget {
 class _ClassicEditorState extends State<ClassicEditor> {
   bool _busy = false;
   String? _writeError;
-  QidiValveOilMaterial? _material;
-  late String? _name = widget.spoolName;
-  late List<String>? _colors = widget.spoolColors;
+  late QidiValveOilMaterial? _material = widget.initialData?.filamentId == null
+      ? null
+      : qidiValveOilById(widget.initialData!.filamentId!);
+  late String? _name = widget.initialData?.filamentName ?? widget.spoolName;
+  late List<String>? _colors =
+      widget.initialData?.colors.map(qidiRgbHex).toList() ?? widget.spoolColors;
+  late int? _materialId = widget.initialData?.materialId;
+  late int? _colorId = widget.initialData?.colorId;
+  late int? _manufacturerId = widget.initialData?.manufacturerId;
+  bool get _fromExisting =>
+      widget.initialData != null || widget.spoolColors != null;
 
   void _setColors(List<String> colors) {
-    if (widget.spoolColors == null) {
+    if (!_fromExisting) {
       context.read<AppState>().qidiValveOilColors = colors;
     } else {
       setState(() => _colors = colors);
@@ -84,21 +96,26 @@ class _ClassicEditorState extends State<ClassicEditor> {
       );
     }
     final materials = lists.materialsFor(model);
-    final selectedMaterial =
-        lists.materialById(
-          appState.qidiMaterialId ?? materials.first.id,
-          model,
-        ) ??
-        materials.first;
+    final selectedMaterialId =
+        _materialId ??
+        (lists
+                .materialById(
+                  appState.qidiMaterialId ?? materials.first.id,
+                  model,
+                )
+                ?.id ??
+            materials.first.id);
+    final selectedMaterial = lists.materialById(selectedMaterialId, model);
     final selectedColor =
-        qidiColorById(appState.qidiColorId) ?? qidiColors.first;
+        qidiColorById(_colorId ?? appState.qidiColorId) ?? qidiColors.first;
     final selectedManufacturer =
-        qidiManufacturerById(appState.qidiManufacturerId) ??
+        qidiManufacturerById(_manufacturerId ?? appState.qidiManufacturerId) ??
         qidiManufacturers.first;
     final preview = QidiTagData(
-      materialId: selectedMaterial.id,
+      materialId: selectedMaterialId,
       colorId: selectedColor.id,
       manufacturerId: selectedManufacturer.id,
+      uid: widget.initialData?.uid,
     );
 
     return VoList(
@@ -139,31 +156,44 @@ class _ClassicEditorState extends State<ClassicEditor> {
             }
             context.read<AppState>().qidiModel = value;
             final first = lists.materialsFor(value).first;
-            context.read<AppState>().qidiMaterialId = first.id;
+            if (widget.initialData == null) {
+              context.read<AppState>().qidiMaterialId = first.id;
+            } else {
+              setState(() => _materialId = first.id);
+            }
           },
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
-          key: ValueKey('material-${model.name}-${selectedMaterial.id}'),
+          key: ValueKey('material-${model.name}-$selectedMaterialId'),
           isExpanded: true,
-          initialValue: selectedMaterial.id,
+          initialValue: selectedMaterialId,
           decoration: const InputDecoration(
             label: LText('Материал'),
             border: OutlineInputBorder(),
           ),
-          items: materials
-              .map(
-                (material) => DropdownMenuItem(
-                  value: material.id,
-                  child: LText(
-                    '${material.name}  ·  ${material.nozzleMin}–${material.nozzleMax} °C',
-                  ),
+          items: [
+            if (selectedMaterial == null)
+              DropdownMenuItem(
+                value: selectedMaterialId,
+                child: LText('ID $selectedMaterialId'),
+              ),
+            ...materials.map(
+              (material) => DropdownMenuItem(
+                value: material.id,
+                child: LText(
+                  '${material.name}  ·  ${material.nozzleMin}–${material.nozzleMax} °C',
                 ),
-              )
-              .toList(),
+              ),
+            ),
+          ],
           onChanged: (value) {
             if (value != null) {
-              context.read<AppState>().qidiMaterialId = value;
+              if (widget.initialData == null) {
+                context.read<AppState>().qidiMaterialId = value;
+              } else {
+                setState(() => _materialId = value);
+              }
             }
           },
         ),
@@ -192,7 +222,11 @@ class _ClassicEditorState extends State<ClassicEditor> {
               .toList(),
           onChanged: (value) {
             if (value != null) {
-              context.read<AppState>().qidiColorId = value;
+              if (widget.initialData == null) {
+                context.read<AppState>().qidiColorId = value;
+              } else {
+                setState(() => _colorId = value);
+              }
             }
           },
         ),
@@ -215,7 +249,11 @@ class _ClassicEditorState extends State<ClassicEditor> {
               .toList(),
           onChanged: (value) {
             if (value != null) {
-              context.read<AppState>().qidiManufacturerId = value;
+              if (widget.initialData == null) {
+                context.read<AppState>().qidiManufacturerId = value;
+              } else {
+                setState(() => _manufacturerId = value);
+              }
             }
           },
         ),
@@ -226,7 +264,7 @@ class _ClassicEditorState extends State<ClassicEditor> {
   }
 
   Widget _valveOil(AppState app, bool available, bool nfcBusy) {
-    final fromSpool = widget.spoolColors != null;
+    final fromSpool = _fromExisting;
     final material = fromSpool
         ? _material
         : qidiValveOilById(app.qidiValveOilId ?? 'QFA00') ??
@@ -243,6 +281,7 @@ class _ClassicEditorState extends State<ClassicEditor> {
             filamentId: material.id,
             filamentName: name,
             colors: colors,
+            uid: widget.initialData?.uid,
           );
     return VoList(
       children: [
@@ -398,15 +437,19 @@ class _ClassicEditorState extends State<ClassicEditor> {
 
     try {
       final request = nfc.runExclusive(
-        (operation) =>
-            QidiTagService(FlutterNfcTagTransport()).write(data, operation),
+        (operation) => QidiTagService(FlutterNfcTagTransport())
+            .write(data, operation: operation, expectedUid: widget.expectedUid),
       );
       unawaited(showNfcWaitDialog(context, nfc));
       await request;
       if (!mounted) {
         return;
       }
-      _showMessage('Метка записана и проверена');
+      if (widget.expectedUid != null) {
+        Navigator.pop(context, data);
+      } else {
+        _showMessage('Метка записана и проверена');
+      }
     } on NfcWaitCancelledException {
       // No error dialog on cancellation.
     } catch (e) {

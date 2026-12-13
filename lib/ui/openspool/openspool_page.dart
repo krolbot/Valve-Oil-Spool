@@ -26,9 +26,15 @@ import '../widgets/alpha_picker_dialog.dart';
 import '../widgets/color_picker_dialog.dart';
 
 class NtagEditor extends StatefulWidget {
-  const NtagEditor({required this.profile, this.initialData, super.key});
+  const NtagEditor({
+    required this.profile,
+    this.initialData,
+    this.expectedUid,
+    super.key,
+  });
   final OpenSpoolProfile profile;
   final OpenSpoolTagData? initialData;
+  final String? expectedUid;
   @override
   State<NtagEditor> createState() => _NtagEditorState();
 }
@@ -423,6 +429,7 @@ class _NtagEditorState extends State<NtagEditor> {
           .toList(),
       id: _u1Id,
       ntagType: _ntagType,
+      uid: widget.initialData?.uid,
     );
   }
 
@@ -442,6 +449,10 @@ class _NtagEditorState extends State<NtagEditor> {
         !mounted) {
       return;
     }
+    final refreshed = widget.expectedUid == null
+        ? null
+        : OpenSpoolTagData.fromJson(data.toJson(profile: profile, tier: tier))
+              .withUid(widget.initialData?.uid);
     final nfc = context.read<NfcService>();
     if (!nfc.isAvailable) {
       setState(() => _writeError = 'NFC недоступен.');
@@ -455,8 +466,13 @@ class _NtagEditorState extends State<NtagEditor> {
 
     try {
       final request = nfc.runExclusive(
-        (operation) => OpenSpoolTagService(FlutterNfcTagTransport())
-            .write(data, profile: profile, tier: tier, operation: operation),
+        (operation) => OpenSpoolTagService(FlutterNfcTagTransport()).write(
+          data,
+          profile: profile,
+          tier: tier,
+          operation: operation,
+          expectedUid: widget.expectedUid,
+        ),
       );
       unawaited(showNfcWaitDialog(context, nfc));
       final result = await request;
@@ -467,11 +483,15 @@ class _NtagEditorState extends State<NtagEditor> {
         _ntagType = result.ntagType;
         _u1Id = result.data.id;
       });
-      _showMessage(
-        profile == OpenSpoolProfile.u1
-            ? 'Snapmaker-метка записана и проверена (${result.ntagType.label})'
-            : 'OpenSpool-метка записана и проверена (${result.ntagType.label})',
-      );
+      if (widget.expectedUid != null) {
+        Navigator.pop(context, refreshed!.withNtagType(result.ntagType));
+      } else {
+        _showMessage(
+          profile == OpenSpoolProfile.u1
+              ? 'Snapmaker-метка записана и проверена (${result.ntagType.label})'
+              : 'OpenSpool-метка записана и проверена (${result.ntagType.label})',
+        );
+      }
     } on NfcWaitCancelledException {
       // No error dialog on cancellation.
     } catch (e) {

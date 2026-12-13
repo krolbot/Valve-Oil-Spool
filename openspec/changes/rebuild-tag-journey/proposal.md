@@ -8,6 +8,7 @@ Reading a spool requires knowing its format before scanning it. Launch also rest
 
 - Start with read and write actions, saved tags and Spoolman.
 - Detect the format in one scan. Choose a format only for new data.
+- Edit a decoded tag from its scan result with its values prefilled, then write to the same UID after review.
 - Review the payload before writing, including from saved tags and inventory.
 
 ## Capabilities
