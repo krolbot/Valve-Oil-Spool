@@ -6,7 +6,6 @@ import 'core/nfc/nfc_service.dart';
 import 'data/qidi/qidi_lists_store.dart';
 import 'data/records/record_repository.dart';
 import 'data/snapmaker/snapmaker_settings.dart';
-import 'services/snapmaker_status_service.dart';
 import 'services/app_update_controller.dart';
 import 'ui/home/home_page.dart';
 import 'ui/widgets/vo_design.dart';
@@ -25,8 +24,7 @@ class NfcSpoolApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => RecordRepository()..ensureLoaded(),
         ),
-        ChangeNotifierProvider(create: (_) => SnapmakerSettingsStore()),
-        ChangeNotifierProvider(create: (_) => SnapmakerStatusService()),
+        ChangeNotifierProvider(create: (_) => SnapmakerSettingsStore()..ensureLoaded()),
       ],
       child: MaterialApp(
         title: 'VO Spool',

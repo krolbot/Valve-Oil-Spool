@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import '../settings/settings_page.dart';
+import '../settings/legacy_qidi_page.dart';
+import '../snapmaker/snapmaker_settings_page.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,7 +26,7 @@ import '../../data/snapmaker/snapmaker_models.dart';
 import '../../l10n/app_translations.dart';
 import '../../services/openspool_tag_service.dart';
 import '../../services/qidi_tag_service.dart';
-import '../../services/snapmaker_status_service.dart';
+import '../../data/snapmaker/snapmaker_settings.dart';
 import '../snapmaker/snapmaker_send_dialog.dart';
 import '../nfc/nfc_wait_dialog.dart';
 import '../widgets/vo_design.dart';
@@ -63,8 +64,9 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     final nfc = context.watch<NfcService>();
     final available = nfc.isAvailable;
     final nfcBusy = nfc.isBusy;
-    final snapmaker = context.watch<SnapmakerStatusService>();
-    final snapmakerBlocked = snapmaker.isBlocked;
+    final snapmakerBlocked = !context
+        .watch<SnapmakerSettingsStore>()
+        .configured;
 
     return Scaffold(
       appBar: AppBar(
@@ -121,26 +123,23 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               const SizedBox(height: 16),
               ClassicDetails(qidi, _record.qidiModel ?? QidiPrinterModel.plus4),
               const SizedBox(height: 16),
-              if (!context.watch<AppState>().canWriteQidi(qidi)) ...[
-                const VoNotice('Включите «Старые метки QIDI» в настройках.'),
-                const SizedBox(height: 8),
-              ],
-              FilledButton.icon(
-                onPressed:
-                    _busy ||
-                        !available ||
-                        nfcBusy ||
-                        !context.watch<AppState>().canWriteQidi(qidi)
-                    ? null
-                    : _writeQidi,
-                icon: _busy
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.nfc),
-                label: LText(_busy ? 'Записываю…' : 'Проверить и записать'),
-              ),
+              if (!context.watch<AppState>().canWriteQidi(qidi))
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => LegacyQidiPage.open(context),
+                  icon: const Icon(Icons.settings_outlined),
+                  label: const LText('Настроить запись QIDI'),
+                )
+              else
+                FilledButton.icon(
+                  onPressed: _busy || !available || nfcBusy ? null : _writeQidi,
+                  icon: _busy
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.nfc),
+                  label: LText(_busy ? 'Записываю…' : 'Проверить и записать'),
+                ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _busy ? null : _exportQidi,
@@ -185,7 +184,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                   onPressed: _busy
                       ? null
                       : snapmakerBlocked
-                      ? () => SettingsPage.open(context)
+                      ? () => SnapmakerSettingsPage.open(context)
                       : _sendOpenSpool,
                   icon: const Icon(Icons.print_outlined),
                   label: LText(

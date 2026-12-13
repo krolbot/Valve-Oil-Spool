@@ -173,12 +173,9 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_qidiModelKey, _qidiModel.name);
-      await prefs.setString(_languageKey, _language.name);
       await prefs.setInt(_qidiColorKey, _qidiColorId);
       await prefs.setInt(_qidiManufacturerKey, _qidiManufacturerId);
-      await prefs.setBool(_legacyQidiKey, _legacyQidiEnabled);
       await prefs.setStringList(_qidiValveOilColorsKey, _qidiValveOilColors);
-      await prefs.setString(_moonrakerUrlKey, _moonrakerUrl);
       if (_qidiValveOilName == null) {
         await prefs.remove(_qidiValveOilNameKey);
       } else {
@@ -214,13 +211,32 @@ class AppState extends ChangeNotifier {
 
   AppLanguage get language => _language;
 
+  bool savingLanguage = false;
+  bool languageSaveFailed = false;
+
   set language(AppLanguage value) {
-    if (_language == value) {
-      return;
-    }
+    if (_language == value || savingLanguage) return;
+    unawaited(_saveLanguage(value));
+  }
+
+  Future<void> _saveLanguage(AppLanguage value) async {
+    final previous = _language;
     _language = value;
-    unawaited(_persist());
+    savingLanguage = true;
+    languageSaveFailed = false;
     notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setString(_languageKey, value.name)) {
+        throw StateError(_languageKey);
+      }
+    } catch (_) {
+      _language = previous;
+      languageSaveFailed = true;
+    } finally {
+      savingLanguage = false;
+      notifyListeners();
+    }
   }
 
   int? get qidiMaterialId => _qidiMaterialId;
@@ -249,10 +265,12 @@ class AppState extends ChangeNotifier {
 
   bool get legacyQidiEnabled => _legacyQidiEnabled;
 
-  set legacyQidiEnabled(bool value) {
-    if (_legacyQidiEnabled == value) return;
+  Future<void> setLegacyQidiEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setBool(_legacyQidiKey, value)) {
+      throw StateError(_legacyQidiKey);
+    }
     _legacyQidiEnabled = value;
-    unawaited(_persist());
     notifyListeners();
   }
 
@@ -271,11 +289,13 @@ class AppState extends ChangeNotifier {
 
   String get moonrakerUrl => _moonrakerUrl;
 
-  set moonrakerUrl(String value) {
-    final normalized = value.trim().replaceFirst(RegExp(r'/$'), '');
-    if (_moonrakerUrl == normalized) return;
-    _moonrakerUrl = normalized;
-    unawaited(_persist());
+  Future<void> saveMoonrakerUrl(String url) async {
+    if (_moonrakerUrl == url) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setString(_moonrakerUrlKey, url)) {
+      throw StateError(_moonrakerUrlKey);
+    }
+    _moonrakerUrl = url;
     notifyListeners();
   }
 

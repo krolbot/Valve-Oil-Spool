@@ -7,7 +7,7 @@ import 'package:provider/provider.dart';
 import '../../data/snapmaker/snapmaker_models.dart';
 import '../../data/snapmaker/snapmaker_settings.dart';
 import '../../services/snapmaker_service.dart';
-import '../../services/snapmaker_status_service.dart';
+import 'snapmaker_settings_page.dart';
 
 Future<void> showSnapmakerSendDialog(
   BuildContext context,
@@ -50,23 +50,27 @@ class _SnapmakerSendDialogState extends State<_SnapmakerSendDialog> {
 
   Future<void> _load() async {
     final store = context.read<SnapmakerSettingsStore>();
-    final statusService = context.read<SnapmakerStatusService>();
     setState(() {
       _heads = null;
       _error = null;
     });
     await store.ensureLoaded();
-    final ok = await statusService.check(host: store.host, port: store.port);
-    if (!mounted) {
+    if (!mounted) return;
+    if (!store.configured) {
+      setState(() => _error = 'Не удалось загрузить настройки Snapmaker.');
       return;
     }
-    setState(() {
-      _heads = ok ? statusService.toolHeads : null;
-      _error = ok
-          ? null
-          : (statusService.error ??
-                'Не удалось связаться со Snapmaker. Проверьте настройки и сеть.');
-    });
+    final service =
+        widget.serviceFactory?.call(store.host, store.port) ??
+        SnapmakerService(host: store.host, port: store.port);
+    try {
+      final heads = await service.getToolHeads();
+      if (mounted) setState(() => _heads = heads);
+    } catch (error) {
+      if (mounted) setState(() => _error = snapmakerFriendlyError(error));
+    } finally {
+      service.close();
+    }
   }
 
   @override
@@ -100,15 +104,17 @@ class _SnapmakerSendDialogState extends State<_SnapmakerSendDialog> {
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
           const SizedBox(height: 8),
-          const LText('Проверьте host/port в Настройках.'),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: _sending == null ? _load : null,
-              icon: const Icon(Icons.refresh),
-              label: const LText('Повторить'),
-            ),
+          TextButton.icon(
+            onPressed: _load,
+            icon: const Icon(Icons.refresh),
+            label: const LText('Повторить'),
+          ),
+          TextButton(
+            onPressed: () async {
+              final saved = await SnapmakerSettingsPage.open(context);
+              if (mounted && saved == true) await _load();
+            },
+            child: const LText('Настроить Snapmaker U1'),
           ),
         ],
       );
@@ -212,7 +218,6 @@ class _SnapmakerSendDialogState extends State<_SnapmakerSendDialog> {
     } catch (e) {
       final message = snapmakerFriendlyError(e);
       if (mounted) {
-        context.read<SnapmakerStatusService>().markUnavailable(message);
         setState(() {
           _error = message;
           _sending = null;

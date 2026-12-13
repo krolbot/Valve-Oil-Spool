@@ -9,11 +9,11 @@ import '../../data/openspool/openspool_data.dart';
 import '../../data/openspool/openspool_ntag.dart';
 import '../../data/records/record_repository.dart';
 import '../../data/snapmaker/snapmaker_models.dart';
-import '../../services/snapmaker_status_service.dart';
+import '../../data/snapmaker/snapmaker_settings.dart';
 import '../../services/tag_scan.dart';
 import '../nfc/nfc_wait_dialog.dart';
 import '../records/record_detail_page.dart';
-import '../settings/settings_page.dart';
+import '../snapmaker/snapmaker_settings_page.dart';
 import '../snapmaker/snapmaker_send_dialog.dart';
 import '../spoolman/spoolman_page.dart';
 import '../widgets/l_text.dart';
@@ -106,7 +106,7 @@ class _ScanResultState extends State<_ScanResult> {
       NtagScan() => TagFormat.ntag(profile),
       UnreadableTag() => null,
     };
-    final blocked = context.watch<SnapmakerStatusService>().isBlocked;
+    final blocked = !context.watch<SnapmakerSettingsStore>().configured;
     return Scaffold(
       appBar: AppBar(title: LText(format?.label ?? 'Чтение метки')),
       body: SafeArea(
@@ -152,7 +152,7 @@ class _ScanResultState extends State<_ScanResult> {
                 onPressed: saving
                     ? null
                     : blocked
-                    ? () => SettingsPage.open(context)
+                    ? () => SnapmakerSettingsPage.open(context)
                     : () => showSnapmakerSendDialog(
                         context,
                         SnapmakerTagPayload.fromOpenSpool(os),
