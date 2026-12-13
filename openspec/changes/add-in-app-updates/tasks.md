@@ -1,0 +1,5 @@
+- [x] 1. Implement validated stable release discovery and app-scoped update state/lifecycle.
+- [x] 2. Implement durable Android download, APK validation and permission/installer handoff.
+- [x] 3. Add localized settings controls and nonblocking availability indication.
+- [x] 4. Exercise failure, cancellation, recovery and update paths with automated tests and Android CI; record exact evidence.
+- [x] 5. Review and publish verified source with remote readback.

@@ -4,14 +4,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:nfc_spool/app.dart';
+import 'package:nfc_spool/ui/settings/settings_page.dart';
 
 void main() {
   const nfcChannel = MethodChannel('flutter_nfc_kit/method');
+  const updateChannel = MethodChannel('io.github.krolbot.vospool/updates');
   const packageInfoChannel = MethodChannel(
     'dev.fluttercommunity.plus/package_info',
   );
 
   setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          updateChannel,
+          (_) async => {'phase': 'idle'},
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(nfcChannel, (call) async {
           if (call.method == 'getNFCAvailability') {
@@ -39,13 +46,18 @@ void main() {
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(updateChannel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(nfcChannel, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(packageInfoChannel, null);
   });
 
   testWidgets('app starts on the NFC tab', (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+    SharedPreferences.setMockInitialValues({
+      'app_language': 'ru',
+      'updates_automatic': false,
+    });
     await tester.pumpWidget(const NfcSpoolApp());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -65,7 +77,10 @@ void main() {
   testWidgets('tag and settings tabs work without NFC', (
     WidgetTester tester,
   ) async {
-    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+    SharedPreferences.setMockInitialValues({
+      'app_language': 'ru',
+      'updates_automatic': false,
+    });
     await tester.pumpWidget(const NfcSpoolApp());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -85,5 +100,18 @@ void main() {
     expect(find.text('Язык / Language'), findsOneWidget);
     expect(find.text('QIDI CFG не импортирован'), findsNothing);
     expect(find.text('Старые метки QIDI'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Обновления приложения'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(SettingsPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.tap(find.text('Обновления приложения'));
+    await tester.pumpAndSettle();
+    expect(find.text('Проверить обновления'), findsOneWidget);
   });
 }
