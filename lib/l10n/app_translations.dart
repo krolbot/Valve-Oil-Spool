@@ -378,6 +378,7 @@ class AppTranslations {
     "Связь сохраняется в Spoolman. Назначение слоту Valve Oil выполняется отдельно.":
         "The link is saved in Spoolman. Valve Oil slot assignment is separate.",
     "Формат метки": "Tag format",
+    'Показывать при записи метки': 'Show when writing a tag',
     "Выберите профиль Valve Oil": "Choose a Valve Oil profile",
     "Выбрать": "Select",
     "API-ключ Moonraker (необязательно)": "Moonraker API key (optional)",
