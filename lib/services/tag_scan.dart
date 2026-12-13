@@ -12,7 +12,12 @@ sealed class TagScan {
   static Future<TagScan> read(
     NfcTagTransport transport,
     NfcOperation operation,
-  ) => transport.withTag(operation, (tag) async {
+  ) => transport.withTag(operation, (tag) => readDetected(transport, tag));
+
+  static Future<TagScan> readDetected(
+    NfcTagTransport transport,
+    NfcTagInfo tag,
+  ) async {
     final uid = tag.spoolUid;
     try {
       switch (tag.kind) {
@@ -43,7 +48,7 @@ sealed class TagScan {
         'Не удалось прочитать данные. Держите метку у телефона до окончания чтения.',
       );
     }
-  });
+  }
 }
 
 final class ClassicScan extends TagScan {
