@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Generate lib/data/qidi/valve_oil_catalog.dart from Valve Oil sources.
-
-The generated catalog is intentionally source-only Dart: NFC/Spool does not
-need an asset registration or a runtime file parser.
-"""
+"""Generate lib/data/qidi/valve_oil_catalog.dart from Valve Oil sources."""
 from __future__ import annotations
 
 import argparse

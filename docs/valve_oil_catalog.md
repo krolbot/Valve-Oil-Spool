@@ -1,9 +1,6 @@
 # Valve Oil QIDI catalog
 
-VO Spool embeds a source-only catalog for the **Valve Oil QIDI v1** tag
-layout. It contains the de-duplicated union of the QIDI firmware stock list
-(QIDI, Generic, and its listed third-party brands) and Valve Oil's generated
-Anycubic, Bambu, Creality, Elegoo, and Polymaker entries.
+The **Valve Oil QIDI v1** catalog combines QIDI firmware materials with Valve Oil's Anycubic, Bambu, Creality, Elegoo and Polymaker entries.
 
 The current generated list contains **202** material records. A record has a
 printer-supported `QF<letter><two digits>` ID, brand, name, material type, and
@@ -35,7 +32,7 @@ Regenerate the checked-in Dart table from that exact source checkout:
 
 ```sh
 python3 scripts/generate_valve_oil_catalog.py \
-  --valve-oil-root /path/to/valve-oil-performance-base
+  --valve-oil-root /path/to/Valve-Oil
 ```
 
 The generator rejects conflicting IDs rather than silently choosing one.

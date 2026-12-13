@@ -545,7 +545,7 @@ class _QidiPageState extends State<QidiPage> {
       setState(() => _readData = data);
       _showMessage('Метка прочитана');
     } on NfcWaitCancelledException {
-      // Waiting was cancelled before a tag was detected.
+      // No error dialog on cancellation.
     } catch (e) {
       if (mounted) {
         setState(() => _readError = e.toString());
@@ -589,7 +589,7 @@ class _QidiPageState extends State<QidiPage> {
       setState(() => _readData = data);
       _showMessage('Метка записана и проверена');
     } on NfcWaitCancelledException {
-      // Waiting was cancelled before a tag was detected.
+      // No error dialog on cancellation.
     } catch (e) {
       if (mounted) {
         setState(() => _writeError = e.toString());

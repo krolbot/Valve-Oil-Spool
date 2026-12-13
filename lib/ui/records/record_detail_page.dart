@@ -431,7 +431,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
         _message('Метка записана и проверена');
       }
     } on NfcWaitCancelledException {
-      // Waiting was cancelled before a tag was detected.
+      // No error dialog on cancellation.
     } catch (e) {
       if (mounted) {
         _message(e.toString());
@@ -520,7 +520,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
             : 'OpenSpool-метка записана и проверена (${result.ntagType.label})',
       );
     } on NfcWaitCancelledException {
-      // Waiting was cancelled before a tag was detected.
+      // No error dialog on cancellation.
     } catch (e) {
       if (mounted) {
         _message(e.toString());

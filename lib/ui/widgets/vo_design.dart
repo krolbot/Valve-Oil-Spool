@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import 'l_text.dart';
 
-/// Valve Oil's product palette, mapped onto Material roles (no generated tint).
 abstract final class VoDesign {
   static const page = Color(0xFF0B0F15);
   static const canvas = Color(0xFF0D1117);
@@ -253,7 +252,6 @@ abstract final class VoDesign {
   }
 }
 
-/// Scrollable form measure stays readable on landscape and larger windows.
 class VoList extends StatelessWidget {
   const VoList({
     required this.children,
@@ -439,7 +437,7 @@ class VoTechnical extends StatelessWidget {
   );
 }
 
-/// Oil-can family mark adapted from Valve Oil's Logo.tsx, without old text.
+/// Oil-can mark adapted from Valve Oil's Logo.tsx.
 class VoMark extends StatelessWidget {
   const VoMark({this.size = 32, super.key});
   final double size;

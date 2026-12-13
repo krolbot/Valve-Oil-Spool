@@ -599,7 +599,7 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
             : 'OpenSpool-метка прочитана',
       );
     } on NfcWaitCancelledException {
-      // Waiting was cancelled before a tag was detected.
+      // No error dialog on cancellation.
     } catch (e) {
       if (mounted) {
         setState(() => _readError = e.toString());
@@ -649,7 +649,7 @@ class _OpenSpoolPageState extends State<OpenSpoolPage>
             : 'OpenSpool-метка записана и проверена (${result.ntagType.label})',
       );
     } on NfcWaitCancelledException {
-      // Waiting was cancelled before a tag was detected.
+      // No error dialog on cancellation.
     } catch (e) {
       if (mounted) {
         setState(() => _writeError = e.toString());

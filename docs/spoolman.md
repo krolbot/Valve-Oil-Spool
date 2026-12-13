@@ -1,68 +1,61 @@
-# Spoolman integration
+# Spoolman
 
-Open **Spoolman** in VO Spool and enter the printer's **Moonraker URL**, including a reverse-proxy path prefix if needed. Moonraker must already have its Spoolman integration configured. The optional Moonraker API key is stored using the platform's secure storage, associated with that exact URL. Editing an address preserves typed input. On connection, an unchanged saved key is reused only for the same normalized printer URL; switching printers requires an explicitly entered key; keys are not stored in ordinary preferences, URLs, records or tag files. Android automatic backup is disabled so encrypted credentials cannot be restored without their device key.
+## Connect
 
-All inventory requests use the same printer's proxy:
+Configure Spoolman in Moonraker, then enter the printer's **Moonraker URL** in
+VO Spool, for example `http://<printer-ip>:7125`. Include the path prefix if using
+a reverse proxy. Use HTTPS outside a trusted local network.
 
-```text
-VO Spool -> Moonraker /server/spoolman/proxy -> configured Spoolman /v1/*
-```
+Enter a Moonraker API key if required. The key is stored in platform secure
+storage for that URL; enter the new printer's key when changing addresses.
 
-This deliberately avoids selecting a spool from a different inventory than the printer uses. The app does not configure Spoolman, restart services, or connect to a second independent inventory. Use HTTPS for connections outside a trusted local network.
+## Prepare a tag
 
-## Connection guidance
+1. Find a spool and open **Prepare tag**.
+2. Select Valve Oil, OpenSpool or Snapmaker U1.
+3. For Valve Oil, choose a compatible material profile from the catalog.
+4. Review the fields and write or save the tag.
 
-Find the printer IP in its network settings and use `http://<printer-ip>:7125` for a direct Moonraker connection. A trusted local client normally needs no API key. If the printer responds but Moonraker has no Spoolman component, the app reports the missing setup instead of displaying inventory controls. Configure Spoolman on the printer before retrying; entering a Spoolman server URL in the Moonraker field is not a substitute.
+Valve Oil supports one to four RGB colors and a name of 1–28 UTF-8 bytes.
+Transparent colors require the U1 format. U1 also receives nominal filament
+weight, diameter and available nozzle/bed temperatures.
 
-## Choose a spool and prepare a tag
+## Edit inventory
 
-1. Search by filament name, refresh or page through the inventory. Archived spools can be included explicitly.
-2. Open a spool and choose **Prepare tag**.
-3. For **Valve Oil**, explicitly choose the compatible printer material profile. The app copies all supported colors and the filament name into the write form. The QF profile ID is never guessed from a Spoolman ID. Review the name and colors, then use the existing NFC write/save controls.
-4. **OpenSpool** and **Snapmaker U1** use the existing format-specific write forms. U1 receives material, brand, subtype/name, colors, alpha, nominal filament weight, diameter and available nozzle/bed temperature settings. Remaining weight is not substituted for nominal weight. Diameter is converted by the existing U1 encoder.
+Spools, filaments and vendors have separate editors. Custom fields support
+text, numbers, ranges, dates, booleans and choices, with units from the server.
+Changes to a shared filament or vendor affect every spool using that record.
 
-Valve Oil stores only its QF profile ID, **one to four ordered RGB colors**, and a name of **1–28 UTF-8 bytes**. Names can be edited; oversized names block writing rather than being silently truncated. Colors can be added, edited, removed and reordered. Existing single-color preferences migrate to the ordered list. Saved records show all their colors.
+For **Weigh spool**, enter the gross weight, including the empty spool.
+If a save fails or another client changes the same field, refresh before retrying.
 
-More than four colors, unsupported transparency, missing color/material information and incompatible OpenSpool profiles produce an explicit error. Weights, temperatures, spool IDs, comments and custom data are not stuffed into unused Valve Oil tag bytes.
+## Assign printer slots
 
-## Inventory fields
+Open a spool and select a Box slot or the external holder. Select an assigned
+slot again to clear it. Archived spools cannot be assigned. Changes during a
+print or pause require confirmation.
 
-The detail view includes complete spool, filament, vendor and tag objects, including read-only identifiers, registration timestamps and calculated lengths. The editors expose all writable standard fields of the pinned Spoolman `SpoolParameters`, `FilamentParameters` and `VendorParameters` contracts.
+For Valve Oil's RFID association, let the **Box read the tag in the slot first**,
+then assign the spool. This is separate from linking the tag in Spoolman.
 
-Custom-field editors load the server's definitions separately for each entity. They support text, integer, float, integer/float ranges, datetime, boolean, single choice and multiple choice, including units, unset values, `false` and zero. Values are encoded as the JSON strings required by Spoolman. Unknown or untouched custom values are left on the server; only changed keys are patched. Clearing a custom value sends an explicit `null`.
+## Link and find NFC tags
 
-Shared filament/vendor edits require confirmation because other spools can use those records. A fresh comparison rejects a changed field that was concurrently modified on the server. Patches contain only the fields edited by the user, and the exact target is read back after writing. Correcting a weighed spool uses the official `PUT /v1/spool/{id}/measure` operation with gross weight, including the empty spool. Do not retry a write with an unknown outcome without refreshing.
+Choose **Link NFC tag**, scan the tag and confirm the spool. This uses the physical
+UID without rewriting the tag. A UID already linked to another spool must be
+unlinked there first.
 
-## Assign a spool to the printer
+**Find by tag** opens the linked spool, including archived spools. It searches
+spool links, not filament links. Back or Cancel stops waiting for a tag.
 
-The detail screen shows Box slots and the external spool. Selecting a slot opens a confirmation with its current and proposed spool. Selecting a slot already assigned to this spool clears that assignment after confirmation.
+## API
 
-The app checks that the spool exists and is not archived, reads fresh printer status, and sends only:
+Requests go through Moonraker's `/server/spoolman/proxy` to Spoolman `/v1/*`.
 
-```text
-VO_SPOOLMAN_SLOT SLOT=0..16 SPOOL=<positive ID or 0>
-```
+- UID lookup: `GET /v1/spool?tag=<uid>&allow_archived=true`.
+- UID link: `POST /v1/spool/{id}/tag`.
+- Gross weight: `PUT /v1/spool/{id}/measure`.
+- Slot assignment: `VO_SPOOLMAN_SLOT SLOT=0..16 SPOOL=<positive ID or 0>`, followed by a `vo_spoolman` status read.
 
-It then reads `vo_spoolman` again and checks the exact slot. A newly started print, an offline Spoolman connection or a changed assignment stops an unconfirmed operation. Changes while printing or paused require an explicit warning/confirmation. No arbitrary G-code, movement, heating, extrusion, restart or direct `SAVE_VARIABLE` command is sent.
-
-To let Valve Oil remember the spool by its NFC identity, let the **Box read the tag in that slot first**, then assign the spool. Valve Oil maintains that association on the printer. Phone-side UID linking is a different operation.
-
-The status card distinguishes **Spoolman connectivity**, **saved slot assignments**, **loaded slot**, **Moonraker's active accounting spool**, and **pending consumption reports**. Assignment is not proof of actual filament consumption. Use Refresh to obtain current state.
-
-## Find a spool by its NFC tag
-
-After connecting, choose **Find by tag** and hold a linked tag against the phone. VO Spool reads only its hardware UID and queries `GET /v1/spool?tag=<uid>&allow_archived=true` through the same Moonraker proxy. A match opens the existing spool detail, independently of the current text filter or page. Archived spools can be found but remain protected from new printer assignments.
-
-An unknown UID, or a UID linked only to a filament, reports that no spool is linked. Cancel or Back stops waiting without a lookup. Finding a spool does not rewrite the tag, change its links, assign a printer slot or broadcast a scan to other browsers.
-
-## Link a physical NFC UID in Spoolman
-
-Choose **Link NFC tag**, hold the physical tag against the phone, and confirm the displayed UID and spool. This reads only the NFC UID, closes the NFC session and calls `POST /v1/spool/{id}/tag`; it does not rewrite tag contents or use a fabricated UID from a `.bin` file. NFC operations share the existing exclusive lock and support cancellation. A 409 conflict is shown without taking the tag away from another spool. Older servers without this endpoint report an unsupported/missing operation. The exact spool is read back to verify the link.
-
-This link does **not** substitute for Valve Oil's Box/slot association.
-
-## API references
-
-- [Spoolman models and API, pinned source](https://github.com/Donkie/Spoolman/tree/ff8efd517b76a4b2783f29c89e9b9fbcd8cd167b/spoolman/api/v1)
-- [Valve Oil printer association, pinned source](https://github.com/thelegendtubaguy/Valve-Oil/blob/9ea63df9679431e5aa717a3b032ca28de27a7c21/installer/klipper/extras/spoolman.py)
+- [Spoolman API models](https://github.com/Donkie/Spoolman/tree/ff8efd517b76a4b2783f29c89e9b9fbcd8cd167b/spoolman/api/v1)
+- [Valve Oil slot association](https://github.com/thelegendtubaguy/Valve-Oil/blob/9ea63df9679431e5aa717a3b032ca28de27a7c21/installer/klipper/extras/spoolman.py)
 - [Moonraker integration API](https://moonraker.readthedocs.io/en/latest/external_api/integrations/)

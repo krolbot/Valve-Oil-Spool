@@ -37,8 +37,7 @@ class PrinterSpoolmanState {
       printState == 'printing' || printState == 'paused';
 }
 
-/// Moonraker-only Spoolman transport. It deliberately never calls a Spoolman
-/// host directly, so the inventory chosen here is the printer's inventory.
+/// Routes Spoolman requests through the printer's Moonraker.
 class SpoolmanClient {
   SpoolmanClient({required String baseUrl, this.apiKey, http.Client? client})
     : _base = validateBaseUrl(baseUrl),
