@@ -12,18 +12,19 @@ class FlutterNfcTagTransport implements NfcTagTransport {
     Duration timeout = const Duration(seconds: 20),
   }) async {
     _open = true;
-    final tag = await _poll(timeout);
-    return NfcTagInfo(
-      kind: switch (tag.type) {
-        NFCTagType.mifare_classic => NfcTagKind.mifareClassic,
-        NFCTagType.mifare_ultralight => NfcTagKind.ntag,
-        _ => NfcTagKind.unknown,
-      },
-      uid: _parseUid(tag.id),
-      rawType: tag.type.name,
-      mifareType: tag.mifareInfo?.type,
-    );
+    return tagInfo(await _poll(timeout));
   }
+
+  static NfcTagInfo tagInfo(NFCTag tag) => NfcTagInfo(
+    kind: switch (tag.type) {
+      NFCTagType.mifare_classic => NfcTagKind.mifareClassic,
+      NFCTagType.mifare_ultralight => NfcTagKind.ntag,
+      _ => NfcTagKind.unknown,
+    },
+    uid: _parseUid(tag.id),
+    rawType: tag.type.name,
+    mifareType: tag.mifareInfo?.type,
+  );
 
   Future<NFCTag> _poll(Duration timeout) async {
     try {
@@ -99,7 +100,7 @@ class FlutterNfcTagTransport implements NfcTagTransport {
     return FlutterNfcKit.transceive<Uint8List>(command);
   }
 
-  Uint8List _parseUid(String id) {
+  static Uint8List _parseUid(String id) {
     final normalized = id.replaceAll(RegExp(r'[:\s-]'), '');
     if (normalized.isEmpty ||
         normalized.length.isOdd ||

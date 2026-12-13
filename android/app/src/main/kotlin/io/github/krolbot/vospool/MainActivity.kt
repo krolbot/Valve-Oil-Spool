@@ -1,5 +1,10 @@
 package io.github.krolbot.vospool
 
+import android.app.PendingIntent
+import android.content.Intent
+import android.nfc.NfcAdapter
+import android.nfc.Tag
+import im.nfc.flutter_nfc_kit.FlutterNfcKitPlugin
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -7,11 +12,44 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val updater by lazy { AppUpdater(applicationContext) }
+    private var handlingTag = false
+
+    override fun onResume() {
+        super.onResume()
+        val adapter = NfcAdapter.getDefaultAdapter(this) ?: return
+        val intent = Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pending = PendingIntent.getActivity(
+            this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        )
+        adapter.enableForegroundDispatch(this, pending, null, null)
+    }
+
+    override fun onPause() {
+        NfcAdapter.getDefaultAdapter(this)?.disableForegroundDispatch(this)
+        super.onPause()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val tag = intent.getParcelableExtra<Tag>(NfcAdapter.EXTRA_TAG) ?: return
+        if (handlingTag) return
+        handlingTag = true
+        FlutterNfcKitPlugin.handleTag(tag)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, UPDATES_CHANNEL)
             .setMethodCallHandler { call, result -> handleUpdateCall(call, result) }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NFC_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "handled") {
+                    handlingTag = false
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
     }
 
     private fun handleUpdateCall(call: MethodCall, result: MethodChannel.Result) {
@@ -49,5 +87,6 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val UPDATES_CHANNEL = "io.github.krolbot.vospool/updates"
+        const val NFC_CHANNEL = "io.github.krolbot.vospool/nfc"
     }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -46,6 +47,32 @@ Future<TagScan?> _scan(BuildContext context) async {
 
 Future<void> readTag(BuildContext context) async {
   final scan = await _scan(context);
+  if (!context.mounted) return;
+  await _showResult(context, scan);
+}
+
+Future<void> readDiscoveredTag(BuildContext context, NFCTag tag) async {
+  final nfc = context.read<NfcService>();
+  if (nfc.isBusy) return;
+  final transport = FlutterNfcTagTransport();
+  final info = FlutterNfcTagTransport.tagInfo(tag);
+  TagScan scan;
+  try {
+    scan = await nfc.runExclusive((operation) {
+      operation.tagDetected();
+      return TagScan.readDetected(transport, info);
+    });
+  } catch (_) {
+    scan = UnreadableTag(
+      info.spoolUid,
+      'Не удалось прочитать данные. Держите метку у телефона до окончания чтения.',
+    );
+  }
+  if (!context.mounted) return;
+  await _showResult(context, scan);
+}
+
+Future<void> _showResult(BuildContext context, TagScan? scan) async {
   if (scan == null ||
       !context.mounted ||
       ModalRoute.isCurrentOf(context) != true) {

@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -24,14 +29,38 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+  static const _nfcChannel = MethodChannel('io.github.krolbot.vospool/nfc');
+  StreamSubscription<NFCTag>? _discoveredTags;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (Platform.isAndroid) {
+      _discoveredTags = FlutterNfcKit.tagStream.listen(
+        (tag) => unawaited(_readDiscoveredTag(tag)),
+      );
+      unawaited(_nfcChannel.invokeMethod<void>('handled'));
+    }
+  }
+
+  Future<void> _readDiscoveredTag(NFCTag tag) async {
+    try {
+      if (mounted &&
+          ModalRoute.isCurrentOf(context) == true &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          context.read<AppState>().isLoaded &&
+          !context.read<AppState>().loadFailed) {
+        await readDiscoveredTag(context, tag);
+      }
+    } finally {
+      await _nfcChannel.invokeMethod<void>('handled');
+    }
   }
 
   @override
   void dispose() {
+    _discoveredTags?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
