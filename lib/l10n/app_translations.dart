@@ -183,7 +183,6 @@ class AppTranslations {
         'Could not start reading. Check NFC and try again.',
     'Сохранить на телефоне': 'Save on phone',
     'Изменить и записать': 'Edit and write',
-    'Проверить и записать': 'Review and write',
     'Данные на метке будут заменены.': 'This will replace the data on the tag.',
     'Найти катушку в Spoolman': 'Find spool in Spoolman',
     'Прочитать другую метку': 'Read another tag',
@@ -378,6 +377,7 @@ class AppTranslations {
     "Связь сохраняется в Spoolman. Назначение слоту Valve Oil выполняется отдельно.":
         "The link is saved in Spoolman. Valve Oil slot assignment is separate.",
     "Формат метки": "Tag format",
+    'Показывать при записи метки': 'Show when writing a tag',
     "Выберите профиль Valve Oil": "Choose a Valve Oil profile",
     "Выбрать": "Select",
     "API-ключ Moonraker (необязательно)": "Moonraker API key (optional)",

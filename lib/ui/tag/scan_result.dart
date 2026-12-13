@@ -259,11 +259,18 @@ class _ScanResultState extends State<_ScanResult> {
               ),
             if (scan case UnreadableTag(:final message))
               VoNotice(message, error: true),
-            if (_readerStatus != null) VoNotice(_readerStatus!),
-            if (_matchedSpool != null)
+            if (_readerStatus != null) ...[
+              const SizedBox(height: 12),
+              VoNotice(_readerStatus!),
+            ],
+            if (_matchedSpool != null) ...[
+              const SizedBox(height: 12),
               VoNotice('Метка уже связана с катушкой #$_matchedSpool.'),
-            if (_matchedFilament != null)
+            ],
+            if (_matchedFilament != null) ...[
+              const SizedBox(height: 12),
               VoNotice('Метка связана с филаментом #$_matchedFilament.'),
+            ],
             const SizedBox(height: 20),
             if (format != null) ...[
               FilledButton.icon(

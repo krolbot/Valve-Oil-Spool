@@ -58,6 +58,29 @@ class SettingsPage extends StatelessWidget {
             ),
             const Divider(height: 32),
             LText('Метки', style: heading),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('OpenSpool / Snapmaker U1'),
+              subtitle: const LText('Показывать при записи метки'),
+              value: app.otherTagFormatsEnabled,
+              onChanged: app.savingOtherTagFormats
+                  ? null
+                  : (enabled) async {
+                      try {
+                        await app.setOtherTagFormatsEnabled(enabled);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: LText(
+                                'Не удалось сохранить настройку. Повторите попытку.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.nfc),

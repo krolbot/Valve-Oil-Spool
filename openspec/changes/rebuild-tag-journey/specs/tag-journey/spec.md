@@ -23,12 +23,16 @@ The app SHALL read supported tags in one session without a format prompt and all
 - **THEN** no result opens and no data changes
 
 ### Requirement: Deliberate writes
-The app SHALL show compatible hardware and payload before an explicit write from the editor or a saved record.
+The app SHALL show compatible hardware, business fields (editable in the editor), the target block where applicable and an overwrite warning on the write screen itself. A single explicit write action SHALL start the existing validated NFC write without a separate review or confirmation screen.
 
 #### Scenario: Write an edited scan
-- **WHEN** the user edits a decoded scan and confirms writing
+- **WHEN** the user edits a decoded scan and presses Write on that editor
 - **THEN** the app requests the same tag UID again, refuses a different UID before any write, writes the edited payload and checks the result
 
-#### Scenario: Review from inventory
-- **WHEN** the user prepares a tag from a spool and dismisses write confirmation
-- **THEN** the prepared values remain editable and no NFC session starts
+#### Scenario: Prepare from inventory
+- **WHEN** the user prepares a tag from a spool and has not pressed Write
+- **THEN** the material, color and format-specific values remain editable and no NFC session starts
+
+#### Scenario: Write a saved record
+- **WHEN** the user presses Write on a saved record with its data and overwrite warning visible
+- **THEN** the app starts writing directly and retains the format-specific validation and result handling

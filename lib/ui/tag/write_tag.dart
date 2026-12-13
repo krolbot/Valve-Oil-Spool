@@ -19,11 +19,15 @@ Future<TagScan?> startWrite(
 }) async {
   final classic = scan is ClassicScan ? scan.data : null;
   final ntag = scan is NtagScan ? scan.data : null;
-  final legacy = spool == null && context.read<AppState>().legacyQidiEnabled;
+  final settings = context.read<AppState>();
+  final legacy = spool == null && settings.legacyQidiEnabled;
+  final otherFormats = settings.otherTagFormatsEnabled;
   final format = classic != null
       ? TagFormat.classic(classic)
       : ntag != null
       ? TagFormat.ntag(ntag.detectedProfile ?? OpenSpoolProfile.standard)
+      : !legacy && !otherFormats
+      ? TagFormat.valveOil
       : await showModalBottomSheet<TagFormat>(
           context: context,
           useSafeArea: true,
@@ -40,7 +44,10 @@ Future<TagScan?> startWrite(
                     child: VoHeading('Формат метки'),
                   ),
                   for (final format in TagFormat.values)
-                    if (format != TagFormat.legacy || legacy)
+                    if ((format != TagFormat.legacy || legacy) &&
+                        (otherFormats ||
+                            format != TagFormat.openSpool &&
+                                format != TagFormat.snapmaker))
                       ListTile(
                         title: LText(format.label),
                         subtitle: Text(format.chip),

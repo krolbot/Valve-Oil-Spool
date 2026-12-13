@@ -72,6 +72,7 @@ class AppState extends ChangeNotifier {
   static const String _qidiColorKey = 'qidi_color_id';
   static const String _qidiManufacturerKey = 'qidi_manufacturer_id';
   static const String _legacyQidiKey = 'legacy_qidi_enabled';
+  static const String _otherTagFormatsKey = 'other_tag_formats_enabled';
   static const String _qidiValveOilIdKey = 'qidi_valve_oil_id';
   static const String _qidiValveOilColorKey = 'qidi_valve_oil_color';
   static const String _qidiValveOilColorsKey = 'qidi_valve_oil_colors_v2';
@@ -84,6 +85,8 @@ class AppState extends ChangeNotifier {
   int _qidiColorId = 1;
   int _qidiManufacturerId = 1;
   bool _legacyQidiEnabled = false;
+  bool _otherTagFormatsEnabled = false;
+  bool savingOtherTagFormats = false;
   String? _qidiValveOilId;
   List<String> _qidiValveOilColors = ['#FFFFFF'];
   String _moonrakerUrl = '';
@@ -141,6 +144,7 @@ class AppState extends ChangeNotifier {
             : ['#FFFFFF'];
       }
       _legacyQidiEnabled = prefs.getBool(_legacyQidiKey) ?? false;
+      _otherTagFormatsEnabled = prefs.getBool(_otherTagFormatsKey) ?? false;
 
       if (modelName != null) {
         _qidiModel =
@@ -264,6 +268,24 @@ class AppState extends ChangeNotifier {
   int get qidiManufacturerId => _qidiManufacturerId;
 
   bool get legacyQidiEnabled => _legacyQidiEnabled;
+
+  bool get otherTagFormatsEnabled => _otherTagFormatsEnabled;
+
+  Future<void> setOtherTagFormatsEnabled(bool value) async {
+    if (savingOtherTagFormats || value == _otherTagFormatsEnabled) return;
+    savingOtherTagFormats = true;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setBool(_otherTagFormatsKey, value)) {
+        throw StateError(_otherTagFormatsKey);
+      }
+      _otherTagFormatsEnabled = value;
+    } finally {
+      savingOtherTagFormats = false;
+      notifyListeners();
+    }
+  }
 
   Future<void> setLegacyQidiEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();

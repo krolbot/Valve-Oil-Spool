@@ -7,7 +7,6 @@ import '../../core/utils/byte_utils.dart';
 import '../../data/openspool/openspool_data.dart';
 import '../../data/qidi/qidi_data.dart';
 import '../../data/qidi/qidi_lists_store.dart';
-import '../widgets/l_text.dart';
 import '../widgets/vo_design.dart';
 
 enum TagFormat {
@@ -24,46 +23,6 @@ enum TagFormat {
       data.isValveOil ? valveOil : legacy;
   static TagFormat ntag(OpenSpoolProfile profile) =>
       profile == OpenSpoolProfile.u1 ? snapmaker : openSpool;
-}
-
-Future<bool> confirmTagWrite(
-  BuildContext context,
-  TagFormat format,
-  Widget details,
-) async {
-  FocusScope.of(context).unfocus();
-  return await showModalBottomSheet<bool>(
-        context: context,
-        useSafeArea: true,
-        isScrollControlled: true,
-        builder: (context) => SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                VoHeading(format.label, subtitle: format.chip),
-                const SizedBox(height: 16),
-                details,
-                const SizedBox(height: 16),
-                const LText('Данные на метке будут заменены.'),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: () => Navigator.pop(context, true),
-                  icon: const Icon(Icons.nfc),
-                  label: const LText('Записать на метку'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const LText('Отмена'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ) ??
-      false;
 }
 
 class ClassicDetails extends StatelessWidget {

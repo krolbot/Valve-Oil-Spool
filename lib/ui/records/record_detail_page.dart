@@ -123,6 +123,8 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               const SizedBox(height: 16),
               ClassicDetails(qidi, _record.qidiModel ?? QidiPrinterModel.plus4),
               const SizedBox(height: 16),
+              const LText('Данные на метке будут заменены.'),
+              const SizedBox(height: 16),
               if (!context.watch<AppState>().canWriteQidi(qidi))
                 OutlinedButton.icon(
                   onPressed: _busy ? null : () => LegacyQidiPage.open(context),
@@ -138,7 +140,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.nfc),
-                  label: LText(_busy ? 'Записываю…' : 'Проверить и записать'),
+                  label: LText(_busy ? 'Записываю…' : 'Записать на метку'),
                 ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -156,6 +158,8 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                 _record.openspoolTier ?? OpenSpoolTier.standard,
               ),
               const SizedBox(height: 16),
+              const LText('Данные на метке будут заменены.'),
+              const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _busy || !available || nfcBusy
                     ? null
@@ -166,7 +170,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.nfc),
-                label: LText(_busy ? 'Записываю…' : 'Проверить и записать'),
+                label: LText(_busy ? 'Записываю…' : 'Записать на метку'),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -301,14 +305,6 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     if (qidi == null) {
       return;
     }
-    if (!await confirmTagWrite(
-          context,
-          TagFormat.classic(qidi),
-          ClassicDetails(qidi, _record.qidiModel ?? QidiPrinterModel.plus4),
-        ) ||
-        !mounted) {
-      return;
-    }
     if (!context.read<AppState>().canWriteQidi(qidi)) {
       _message('Включите «Старые метки QIDI» в настройках.');
       return;
@@ -383,18 +379,6 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
         profile == OpenSpoolProfile.u1 && (saved.id?.trim().isEmpty ?? true)
         ? saved.withId(newOpenSpoolTagId())
         : saved;
-    if (!await confirmTagWrite(
-          context,
-          TagFormat.ntag(profile),
-          NtagDetails(
-            os,
-            profile,
-            _record.openspoolTier ?? OpenSpoolTier.standard,
-          ),
-        ) ||
-        !mounted) {
-      return;
-    }
     if (!context.read<NfcService>().isAvailable) {
       _message('NFC недоступен.');
       return;
