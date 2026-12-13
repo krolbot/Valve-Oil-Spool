@@ -28,7 +28,7 @@ Read and write filament tags with your phone's NFC: Valve Oil, OpenSpool and Sna
 
 With the home screen open, hold a tag against the phone to read it without tapping a button. **Read tag** also starts a timed scan. VO Spool detects the format; edit the decoded values and tap the same tag again to write, save the result, or find or add a spool in Spoolman without scanning again.
 
-**Write tag** — choose the format, material and color. Tap **Review and write**, check the data and confirm. Hold the tag in place until verification finishes.
+**Write tag** — choose the format, material and color, review the fields on the same screen, then tap **Write to tag**. Hold the tag in place until verification finishes.
 
 **Save on phone** works without NFC. Open **Saved tags** to write another tag or import and export `.bin` files.
 
