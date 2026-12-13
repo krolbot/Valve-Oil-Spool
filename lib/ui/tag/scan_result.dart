@@ -201,6 +201,13 @@ class _ScanResultState extends State<_ScanResult> {
         child: VoList(
           key: ObjectKey(scan),
           children: [
+            if (uid != null) ...[
+              SelectableText(
+                '${os == null ? '' : '${os.ntagType.label} · '}UID $uid',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: 12),
+            ],
             if (scan case ClassicScan(:final data)) ClassicDetails(data, model),
             if (os != null)
               NtagDetails(
@@ -210,11 +217,6 @@ class _ScanResultState extends State<_ScanResult> {
               ),
             if (scan case UnreadableTag(:final message))
               VoNotice(message, error: true),
-            if (uid != null)
-              SelectableText(
-                '${os == null ? '' : '${os.ntagType.label} · '}UID $uid',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
             if (_readerStatus != null) VoNotice(_readerStatus!),
             if (_matchedSpool != null)
               VoNotice('Метка уже связана с катушкой #$_matchedSpool.'),

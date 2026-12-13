@@ -32,7 +32,6 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
   SpoolmanImportProgress _progress = const SpoolmanImportProgress();
   Map<String, dynamic>? _owner;
   Map<String, dynamic>? _result;
-  String? _readerId;
   List<Map<String, dynamic>> _vendors = [];
   List<Map<String, dynamic>> _candidates = [];
   bool _loading = true;
@@ -40,6 +39,7 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
   bool _createNew = false;
   int? _selectedFilamentId;
   int? _selectedVendorId;
+  String? _multiColorDirection;
   String? _error;
   int _revision = 0;
   final _form = GlobalKey<FormState>();
@@ -47,7 +47,7 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
   late final _name = TextEditingController(text: widget.draft.name);
   late final _material = TextEditingController(text: widget.draft.material);
   late final _color = TextEditingController(
-    text: widget.draft.colors.join(','),
+    text: widget.draft.colors.join(', '),
   );
   late final _density = TextEditingController();
   late final _diameter = TextEditingController(
@@ -101,7 +101,6 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
     _journal = null;
     _owner = null;
     _result = null;
-    _readerId = null;
     final url = context.read<AppState>().moonrakerUrl;
     setState(() {
       _loading = true;
@@ -119,7 +118,6 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
       _client = client;
       final journal = SpoolmanImportJournal(url, uid);
       final progress = await journal.read();
-      final reported = await client.reportScan(uid, widget.draft.format);
       final owner = await client.tagOwner(uid);
       if (!mounted || generation != _revision) return;
       if (owner != null &&
@@ -138,6 +136,31 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
           : <Map<String, dynamic>>[];
       if (!mounted || generation != _revision) return;
       final draft = widget.draft;
+      final related = filaments.where((item) {
+        final vendor = item['vendor'];
+        final vendorName = vendor is Map ? '${vendor['name'] ?? ''}' : '';
+        return draft.material.isNotEmpty &&
+            '${item['material'] ?? ''}'.toLowerCase() ==
+                draft.material.toLowerCase() &&
+            (draft.vendor.isEmpty ||
+                vendorName.toLowerCase() == draft.vendor.toLowerCase());
+      });
+      final densities = related
+          .map((item) => item['density'])
+          .whereType<num>()
+          .where((value) => value > 0)
+          .toSet();
+      if (_density.text.isEmpty && densities.length == 1) {
+        _density.text = '${densities.single}';
+      }
+      final diameters = related
+          .map((item) => item['diameter'])
+          .whereType<num>()
+          .where((value) => value > 0)
+          .toSet();
+      if (_diameter.text.isEmpty && diameters.length == 1) {
+        _diameter.text = '${diameters.single}';
+      }
       final candidates = filaments.where((item) {
         final vendor = item['vendor'];
         final vendorName = vendor is Map ? '${vendor['name'] ?? ''}' : '';
@@ -157,7 +180,6 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
       }).toList();
       setState(() {
         _journal = journal;
-        _readerId = reported['reader_id'] as String?;
         _progress = owner != null && owner['id'] == progress.spoolId
             ? const SpoolmanImportProgress()
             : progress;
@@ -197,9 +219,6 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
   double? _number(String value) =>
       double.tryParse(value.trim().replaceAll(',', '.'));
 
-  String? _text(String? value) =>
-      (value ?? '').trim().isEmpty ? context.tr('Укажите значение') : null;
-
   List<String> _colors() {
     final raw = _color.text.trim();
     if (raw.isEmpty) return [];
@@ -208,11 +227,25 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
         .map((part) => part.trim().replaceAll('#', '').toUpperCase())
         .toList();
     if (colors.any(
-      (part) => !RegExp(r'^[0-9A-F]{6}([0-9A-F]{2})?$').hasMatch(part),
-    )) {
-      throw SpoolmanException('Укажите цвета HEX через запятую.');
+          (part) => !RegExp(r'^[0-9A-F]{6}([0-9A-F]{2})?$').hasMatch(part),
+        ) ||
+        (widget.draft.colors.length <= 1 && colors.length > 1)) {
+      throw SpoolmanException(
+        widget.draft.colors.length > 1
+            ? 'Укажите цвета HEX через запятую.'
+            : 'Укажите цвет HEX.',
+      );
     }
     return colors;
+  }
+
+  String? _validColor(String? _) {
+    try {
+      _colors();
+      return null;
+    } on SpoolmanException catch (error) {
+      return error.message;
+    }
   }
 
   Future<void> _commit() async {
@@ -253,7 +286,7 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
         : _progress.filamentId != null
         ? 'UID $uid · ${context.tr('Филамент')} #${_progress.filamentId}'
         : _createNew
-        ? 'UID $uid\n${_vendor.text.trim()} ${_material.text.trim()} ${_name.text.trim()}\n${_color.text.trim()} · ${_diameter.text.trim()} ${context.tr('мм')}${_weight.text.trim().isEmpty ? '' : ' · ${_weight.text.trim()} ${context.tr('г')}'}'
+        ? 'UID $uid\n${_vendor.text.trim()} ${_material.text.trim()} ${_name.text.trim()}\n${_color.text.trim()} · ${_density.text.trim()} ${context.tr('г/см³')} · ${_diameter.text.trim()} ${context.tr('мм')}${_weight.text.trim().isEmpty ? '' : ' · ${_weight.text.trim()} ${context.tr('г')}'}'
         : 'UID $uid\n${context.tr('Филамент')} #$_selectedFilamentId · ${chosen.first['name'] ?? chosen.first['material']}';
     final confirmed = await showDialog<bool>(
       context: context,
@@ -351,6 +384,7 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
           'vendor_id': ?vendorId,
           if (colors.length == 1) 'color_hex': colors.single,
           if (colors.length > 1) 'multi_color_hexes': colors.join(','),
+          if (colors.length > 1) 'multi_color_direction': _multiColorDirection,
           'weight': ?_number(_weight.text),
           if (widget.draft.nozzleTemperature != null)
             'settings_extruder_temp': widget.draft.nozzleTemperature,
@@ -371,13 +405,17 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
       if (progress.spoolId == null) {
         final resolvedFilamentId = filamentId;
         final filament = await client.filament(resolvedFilamentId);
-        final initialWeight = widget.draft.weight == null
-            ? null
-            : filament['weight'] as num?;
+        final initialWeight =
+            widget.draft.weight != null ||
+                (_createNew && _weight.text.trim().isNotEmpty)
+            ? filament['weight'] as num?
+            : null;
         final created = await _createPost(
           () => client.createSpool(
             resolvedFilamentId,
-            initialWeight: initialWeight,
+            initialWeight: initialWeight != null && initialWeight > 0
+                ? initialWeight
+                : null,
           ),
           progress,
         );
@@ -483,6 +521,11 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
         top: false,
         child: VoList(
           children: [
+            SelectableText(
+              'UID $uid',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 16),
             if (_loading || _saving) const LinearProgressIndicator(),
             if (_error != null) VoNotice(_error!, error: true),
             if (_loading) const SizedBox(height: 32),
@@ -497,11 +540,6 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
             ] else if (!_loading && _error != null && _journal == null)
               TextButton(onPressed: _load, child: const LText('Повторить'))
             else if (!_loading && _result != null) ...[
-              if (_readerId != null)
-                VoDataRow(
-                  label: context.tr('Считыватель Spoolman'),
-                  value: _readerId!,
-                ),
               LText(
                 'Катушка #${_result!['id']} добавлена и связана с NFC-меткой.',
               ),
@@ -510,11 +548,6 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
                 child: const LText('Открыть катушку'),
               ),
             ] else if (!_loading && _owner != null) ...[
-              if (_readerId != null)
-                VoDataRow(
-                  label: context.tr('Считыватель Spoolman'),
-                  value: _readerId!,
-                ),
               LText(
                 _owner!['kind'] == 'spool'
                     ? 'Эта метка уже связана с катушкой #${_owner!['id']}.'
@@ -541,38 +574,6 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
                 child: const LText('Проверил, начать заново'),
               ),
             ] else if (!_loading && _journal != null) ...[
-              if (_readerId != null)
-                VoDataRow(
-                  label: context.tr('Считыватель Spoolman'),
-                  value: _readerId!,
-                ),
-              VoDataRow(label: context.tr('UID'), value: uid),
-              VoDataRow(
-                label: context.tr('Материал'),
-                value: widget.draft.material.isEmpty
-                    ? '—'
-                    : widget.draft.material,
-              ),
-              if (widget.draft.vendor.isNotEmpty)
-                VoDataRow(
-                  label: context.tr('Производитель'),
-                  value: widget.draft.vendor,
-                ),
-              if (widget.draft.name.isNotEmpty)
-                VoDataRow(
-                  label: context.tr('Название'),
-                  value: widget.draft.name,
-                ),
-              if (widget.draft.colors.isNotEmpty)
-                VoDataRow(
-                  label: context.tr('Цвет'),
-                  value: widget.draft.colors.join(', '),
-                ),
-              if (widget.draft.weight != null)
-                VoDataRow(
-                  label: context.tr('Номинальный вес пластика, г'),
-                  value: '${widget.draft.weight}',
-                ),
               if (_progress.spoolId != null) ...[
                 LText(
                   'Катушка #${_progress.spoolId} создана. Осталось связать метку.',
@@ -638,6 +639,7 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
                           enabled: _progress.vendorId == null,
                           maxLength: 64,
                           decoration: InputDecoration(
+                            counterText: '',
                             labelText: context.tr(
                               'Производитель (необязательно)',
                             ),
@@ -658,31 +660,67 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
                               ),
                             ),
                         ],
+                        const SizedBox(height: 12),
                         TextFormField(
                           controller: _material,
                           maxLength: 64,
-                          validator: _text,
                           decoration: InputDecoration(
+                            counterText: '',
                             labelText: context.tr('Материал'),
                           ),
                         ),
+                        const SizedBox(height: 12),
                         TextFormField(
                           controller: _name,
                           maxLength: 64,
                           decoration: InputDecoration(
+                            counterText: '',
                             labelText: context.tr(
                               'Название филамента (необязательно)',
                             ),
                           ),
                         ),
+                        const SizedBox(height: 12),
                         TextFormField(
                           controller: _color,
+                          validator: _validColor,
+                          onChanged: widget.draft.colors.length > 1
+                              ? (_) => setState(() {})
+                              : null,
                           decoration: InputDecoration(
                             labelText: context.tr(
-                              'Цвета HEX через запятую (необязательно)',
+                              widget.draft.colors.length > 1
+                                  ? 'Цвета HEX через запятую (необязательно)'
+                                  : 'Цвет HEX (RGB/RGBA)',
                             ),
                           ),
                         ),
+                        if (widget.draft.colors.length > 1 &&
+                            _color.text.split(',').length > 1) ...[
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            initialValue: _multiColorDirection,
+                            decoration: InputDecoration(
+                              labelText: context.tr('Расположение цветов'),
+                            ),
+                            items: [
+                              DropdownMenuItem(
+                                value: 'longitudinal',
+                                child: LText('По длине'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'coaxial',
+                                child: LText('По сечению'),
+                              ),
+                            ],
+                            validator: (value) => value == null
+                                ? context.tr('Выберите расположение цветов')
+                                : null,
+                            onChanged: (value) =>
+                                setState(() => _multiColorDirection = value),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
                         TextFormField(
                           controller: _density,
                           validator: _positive,
@@ -693,6 +731,7 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
                             labelText: context.tr('Плотность, г/см³'),
                           ),
                         ),
+                        const SizedBox(height: 12),
                         TextFormField(
                           controller: _diameter,
                           validator: _positive,
@@ -703,6 +742,7 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
                             labelText: context.tr('Диаметр, мм'),
                           ),
                         ),
+                        const SizedBox(height: 12),
                         TextFormField(
                           controller: _weight,
                           validator: (value) => (value ?? '').trim().isEmpty
