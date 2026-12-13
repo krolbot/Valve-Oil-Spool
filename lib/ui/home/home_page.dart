@@ -31,6 +31,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   static const _nfcChannel = MethodChannel('io.github.krolbot.vospool/nfc');
   StreamSubscription<NFCTag>? _discoveredTags;
+  bool _reading = false;
 
   @override
   void initState() {
@@ -44,19 +45,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _readDiscoveredTag(NFCTag tag) async {
+  Future<void> _runRead(Future<void> Function() read) async {
+    if (_reading) return;
+    _reading = true;
     try {
-      if (mounted &&
-          ModalRoute.isCurrentOf(context) == true &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-          context.read<AppState>().isLoaded &&
-          !context.read<AppState>().loadFailed) {
-        await readDiscoveredTag(context, tag);
-      }
+      await read();
     } finally {
-      await _nfcChannel.invokeMethod<void>('handled');
+      try {
+        if (Platform.isAndroid) {
+          await _nfcChannel.invokeMethod<void>('handled');
+        }
+      } finally {
+        _reading = false;
+      }
     }
   }
+
+  Future<void> _readDiscoveredTag(NFCTag tag) => _runRead(() async {
+    if (mounted &&
+        ModalRoute.isCurrentOf(context) == true &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        context.read<AppState>().isLoaded &&
+        !context.read<AppState>().loadFailed) {
+      await readDiscoveredTag(context, tag);
+    }
+  });
 
   @override
   void dispose() {
@@ -163,7 +176,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
               ),
               onPressed: nfc.isAvailable && !nfc.isBusy
-                  ? () => readTag(context)
+                  ? () => _runRead(() => readTag(context))
                   : null,
               icon: const Icon(Icons.nfc, size: 28),
               label: const LText('Прочитать метку'),
