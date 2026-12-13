@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -57,23 +60,37 @@ Future<void> readTag(BuildContext context) async {
 
 Future<void> readDiscoveredTag(BuildContext context, NFCTag tag) async {
   final nfc = context.read<NfcService>();
-  if (nfc.isBusy) return;
+  if (nfc.isBusy) {
+    await completeDiscoveredTag();
+    return;
+  }
   final transport = FlutterNfcTagTransport();
   final info = FlutterNfcTagTransport.tagInfo(tag);
   TagScan scan;
   try {
-    scan = await nfc.runExclusive((operation) {
-      operation.tagDetected();
-      return TagScan.readDetected(transport, info);
-    });
-  } catch (_) {
-    scan = UnreadableTag(
-      info.spoolUid,
-      'Не удалось прочитать данные. Держите метку у телефона до окончания чтения.',
-    );
+    try {
+      scan = await nfc.runExclusive((operation) {
+        operation.tagDetected();
+        return TagScan.readDetected(transport, info);
+      });
+    } catch (_) {
+      scan = UnreadableTag(
+        info.spoolUid,
+        'Не удалось прочитать данные. Держите метку у телефона до окончания чтения.',
+      );
+    }
+  } finally {
+    await completeDiscoveredTag();
   }
   if (!context.mounted) return;
   await _showResult(context, scan);
+}
+
+Future<void> completeDiscoveredTag() async {
+  if (Platform.isAndroid) {
+    const channel = MethodChannel('io.github.krolbot.vospool/nfc');
+    await channel.invokeMethod<void>('completeDiscovery');
+  }
 }
 
 Future<void> _showResult(BuildContext context, TagScan? scan) async {
@@ -82,21 +99,52 @@ Future<void> _showResult(BuildContext context, TagScan? scan) async {
       ModalRoute.isCurrentOf(context) != true) {
     return;
   }
+  final read = _AcceptedScan(scan, context.read<AppState>().moonrakerUrl);
   await Navigator.push(
     context,
-    MaterialPageRoute<void>(builder: (_) => _ScanResult(scan)),
+    MaterialPageRoute<void>(builder: (_) => _ScanResult(read)),
   );
 }
 
-class _ScanResult extends StatefulWidget {
-  const _ScanResult(this.scan);
+class _AcceptedScan {
+  _AcceptedScan(this.scan, this.url);
+
   final TagScan scan;
+  final String url;
+  Future<Map<String, dynamic>>? _report;
+
+  Future<Map<String, dynamic>>? get report =>
+      scan.uid == null || url.isEmpty ? null : _report ??= _sendReport(url);
+
+  Future<Map<String, dynamic>> _sendReport(String url) async {
+    final key = await SpoolmanConnection.savedKey(url);
+    final client = SpoolmanClient(baseUrl: url, apiKey: key);
+    try {
+      final format = switch (scan) {
+        ClassicScan(:final data) => data.isValveOil ? 'valve_oil' : 'qidi',
+        NtagScan(:final data) =>
+          data.detectedProfile == OpenSpoolProfile.u1
+              ? 'snapmaker_u1'
+              : 'openspool',
+        UnreadableTag() => 'unknown',
+      };
+      return await client.reportScan(scan.uid!, format);
+    } finally {
+      client.close();
+    }
+  }
+}
+
+class _ScanResult extends StatefulWidget {
+  const _ScanResult(this.read);
+  final _AcceptedScan read;
   @override
   State<_ScanResult> createState() => _ScanResultState();
 }
 
 class _ScanResultState extends State<_ScanResult> {
-  late TagScan scan = widget.scan;
+  late _AcceptedScan _read = widget.read;
+  late TagScan scan = widget.read.scan;
   bool saving = false;
   String? _readerStatus;
   int? _matchedSpool;
@@ -106,28 +154,15 @@ class _ScanResultState extends State<_ScanResult> {
   @override
   void initState() {
     super.initState();
-    _reportRead();
+    _showReport();
   }
 
-  Future<void> _reportRead() async {
-    final uid = scan.uid;
-    final url = context.read<AppState>().moonrakerUrl;
-    if (uid == null || url.isEmpty) return;
+  Future<void> _showReport() async {
+    final report = _read.report;
+    if (report == null) return;
     final generation = ++_readRevision;
-    SpoolmanClient? client;
     try {
-      final key = await SpoolmanConnection.savedKey(url);
-      if (!mounted || generation != _readRevision) return;
-      client = SpoolmanClient(baseUrl: url, apiKey: key);
-      final format = switch (scan) {
-        ClassicScan(:final data) => data.isValveOil ? 'valve_oil' : 'qidi',
-        NtagScan(:final data) =>
-          data.detectedProfile == OpenSpoolProfile.u1
-              ? 'snapmaker_u1'
-              : 'openspool',
-        UnreadableTag() => 'unknown',
-      };
-      final result = await client.reportScan(uid, format);
+      final result = await report;
       if (!mounted || generation != _readRevision) return;
       setState(() {
         _matchedSpool = result['matched_spool_id'] as int?;
@@ -143,8 +178,6 @@ class _ScanResultState extends State<_ScanResult> {
               : 'Не удалось передать чтение в Spoolman.',
         );
       }
-    } finally {
-      client?.close();
     }
   }
 
@@ -297,11 +330,15 @@ class _ScanResultState extends State<_ScanResult> {
                         _readRevision++;
                         setState(() {
                           scan = next;
+                          _read = _AcceptedScan(
+                            next,
+                            context.read<AppState>().moonrakerUrl,
+                          );
                           _readerStatus = null;
                           _matchedSpool = null;
                           _matchedFilament = null;
                         });
-                        _reportRead();
+                        _showReport();
                       }
                     },
               icon: const Icon(Icons.nfc),

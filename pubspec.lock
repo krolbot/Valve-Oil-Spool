@@ -206,10 +206,9 @@ packages:
   flutter_nfc_kit:
     dependency: "direct main"
     description:
-      name: flutter_nfc_kit
-      sha256: aaf11749318e7e5cf8c54eb6c3ee02685ccc7021efd3cf467a5f106cdc752a66
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/flutter_nfc_kit"
+      relative: true
+    source: path
     version: "3.7.0"
   flutter_secure_storage:
     dependency: "direct main"

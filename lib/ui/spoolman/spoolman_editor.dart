@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/l_text.dart';
+import '../widgets/color_picker_dialog.dart';
+import '../widgets/vo_design.dart';
 import '../../services/spoolman_fields.dart';
 
 const spoolmanLabels = <String, String>{
@@ -191,10 +193,30 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
   final _cleared = <String>{};
   late final bool _originalArchived;
   late bool _archived;
-  String? _direction;
   String? _error;
+  String get _singleColorInput {
+    final raw = '${widget.value['color_hex'] ?? ''}'.trim().toUpperCase();
+    final rgb = RegExp(r'^[0-9A-F]{6}FF$').hasMatch(raw)
+        ? raw.substring(0, 6)
+        : raw;
+    return singleRgbHex(rgb) ?? rgb;
+  }
+
+  bool get _protectedColor =>
+      widget.entity == 'filament' &&
+      ('${widget.value['multi_color_hexes'] ?? ''}'.trim().isNotEmpty ||
+          '${widget.value['multi_color_direction'] ?? ''}'.trim().isNotEmpty ||
+          (_singleColorInput.isNotEmpty &&
+              singleRgbHex(_singleColorInput) == null));
+
   List<String> get fields => spoolmanWritableFields[widget.entity]!
-      .where((field) => field != 'extra')
+      .where(
+        (field) =>
+            field != 'extra' &&
+            field != 'multi_color_hexes' &&
+            field != 'multi_color_direction' &&
+            !(field == 'color_hex' && _protectedColor),
+      )
       .toList();
 
   @override
@@ -202,10 +224,14 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
     super.initState();
     _originalArchived = widget.value['archived'] == true;
     _archived = _originalArchived;
-    _direction = widget.value['multi_color_direction'] as String?;
+
     for (final field in fields) {
       final value = _original(field);
-      _text[field] = TextEditingController(text: value?.toString() ?? '');
+      _text[field] = TextEditingController(
+        text: field == 'color_hex'
+            ? _singleColorInput
+            : value?.toString() ?? '',
+      );
     }
     final rawExtra = widget.value['extra'];
     for (final definition in widget.extraDefinitions) {
@@ -250,6 +276,7 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
   }
 
   void _save() {
+    setState(() => _error = null);
     if (!_form.currentState!.validate()) return;
     try {
       final changed = <String, dynamic>{};
@@ -258,8 +285,13 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
           if (_archived != _originalArchived) changed[field] = _archived;
           continue;
         }
-        if (field == 'multi_color_direction') {
-          if (_direction != _original(field)) changed[field] = _direction;
+        if (field == 'color_hex') {
+          final input = _text[field]!.text;
+          if ((singleRgbHex(input) ?? input.trim()) != _singleColorInput) {
+            changed[field] = input.trim().isEmpty
+                ? null
+                : singleRgbHex(input)!.substring(1);
+          }
           continue;
         }
         if (_text[field]!.text == (_original(field)?.toString() ?? '')) {
@@ -315,21 +347,10 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
         onChanged: (v) => setState(() => _archived = v),
       );
     }
-    if (field == 'multi_color_direction') {
-      return DropdownButtonFormField<String>(
-        initialValue: _direction,
-        isExpanded: true,
-        decoration: InputDecoration(
-          labelText: context.tr(spoolmanLabel(field)),
-        ),
-        items: [
-          DropdownMenuItem(value: null, child: LText('Не задано')),
-          ...[
-            'coaxial',
-            'longitudinal',
-          ].map((v) => DropdownMenuItem(value: v, child: Text(v))),
-        ],
-        onChanged: (value) => setState(() => _direction = value),
+    if (field == 'color_hex') {
+      return SingleColorField(
+        controller: _text[field]!,
+        allowEmpty: _singleColorInput.isEmpty,
       );
     }
     return TextFormField(
@@ -337,6 +358,7 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
       decoration: InputDecoration(
         labelText: context.tr(spoolmanLabel(field)),
         hintText: _dates.contains(field) ? 'YYYY-MM-DD' : null,
+        errorMaxLines: 3,
       ),
       keyboardType: _numbers.contains(field) || _integers.contains(field)
           ? const TextInputType.numberWithOptions(decimal: true)
@@ -458,32 +480,48 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
     title: LText('Изменить данные'),
     content: SizedBox(
       width: 520,
       child: Form(
         key: _form,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final field in fields)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: _field(field),
-                ),
-              for (final definition in widget.extraDefinitions)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: _extra(definition),
-                ),
-              if (_error != null)
-                LText(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_protectedColor) ...[
+              for (final field in [
+                'color_hex',
+                'multi_color_hexes',
+                'multi_color_direction',
+              ])
+                if ('${widget.value[field] ?? ''}'.isNotEmpty)
+                  VoDataRow(
+                    label: spoolmanLabel(field),
+                    value: '${widget.value[field]}',
+                  ),
+              const SizedBox(height: 12),
+              const VoNotice(
+                'Цвета и прозрачность останутся без изменений. Для их правки откройте филамент в Spoolman.',
+              ),
+              const SizedBox(height: 20),
             ],
-          ),
+            for (final field in fields)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: _field(field),
+              ),
+            for (final definition in widget.extraDefinitions)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: _extra(definition),
+              ),
+            if (_error != null)
+              LText(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+          ],
         ),
       ),
     ),

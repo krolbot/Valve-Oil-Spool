@@ -5,6 +5,8 @@ import '../../app_state.dart';
 import '../../services/spoolman_client.dart';
 import '../../services/spoolman_import_draft.dart';
 import '../../services/spoolman_import_journal.dart';
+import '../../services/spoolman_fields.dart';
+import '../widgets/color_picker_dialog.dart';
 import '../widgets/l_text.dart';
 import '../widgets/vo_design.dart';
 import 'spoolman_connection.dart';
@@ -34,8 +36,12 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
   Map<String, dynamic>? _result;
   List<Map<String, dynamic>> _vendors = [];
   List<Map<String, dynamic>> _candidates = [];
+  List<Map<String, dynamic>> _filaments = [];
+  bool _densityEdited = false;
+  String? _densityHint;
   bool _loading = true;
   bool _saving = false;
+  bool _confirming = false;
   bool _createNew = false;
   int? _selectedFilamentId;
   int? _selectedVendorId;
@@ -60,6 +66,10 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.draft.colors.length == 1 &&
+        RegExp(r'^[0-9A-Fa-f]{6}[fF]{2}$').hasMatch(_color.text)) {
+      _color.text = '#${_color.text.substring(0, 6).toUpperCase()}';
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
@@ -145,39 +155,18 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
             (draft.vendor.isEmpty ||
                 vendorName.toLowerCase() == draft.vendor.toLowerCase());
       });
-      final densities = related
-          .map((item) => item['density'])
-          .whereType<num>()
-          .where((value) => value > 0)
-          .toSet();
-      if (_density.text.isEmpty && densities.length == 1) {
-        _density.text = '${densities.single}';
-      }
+
       final diameters = related
           .map((item) => item['diameter'])
           .whereType<num>()
-          .where((value) => value > 0)
+          .where((value) => value.isFinite && value > 0)
           .toSet();
       if (_diameter.text.isEmpty && diameters.length == 1) {
         _diameter.text = '${diameters.single}';
       }
-      final candidates = filaments.where((item) {
-        final vendor = item['vendor'];
-        final vendorName = vendor is Map ? '${vendor['name'] ?? ''}' : '';
-        final colors = '${item['multi_color_hexes'] ?? item['color_hex'] ?? ''}'
-            .toUpperCase();
-        final expectedColors = draft.colors.join(',').toUpperCase();
-        return '${item['material'] ?? ''}'.toLowerCase() ==
-                draft.material.toLowerCase() &&
-            (draft.name.isEmpty ||
-                '${item['name'] ?? ''}'.toLowerCase() ==
-                    draft.name.toLowerCase()) &&
-            (draft.vendor.isEmpty ||
-                vendorName.toLowerCase() == draft.vendor.toLowerCase()) &&
-            (expectedColors.isEmpty || colors == expectedColors) &&
-            (draft.diameter == null || item['diameter'] == draft.diameter) &&
-            (draft.weight == null || item['weight'] == draft.weight);
-      }).toList();
+      final candidates = filaments.where(_matchesFilament).toList();
+      _filaments = filaments;
+      _prefillDensity();
       setState(() {
         _journal = journal;
         _progress = owner != null && owner['id'] == progress.spoolId
@@ -219,17 +208,96 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
   double? _number(String value) =>
       double.tryParse(value.trim().replaceAll(',', '.'));
 
+  String _identity(Object? value) => '${value ?? ''}'.trim().toLowerCase();
+
+  String _colorIdentity(String value) => value
+      .split(',')
+      .map((part) {
+        final raw = part.trim().toUpperCase();
+        final hex = raw.startsWith('#') ? raw.substring(1) : raw;
+        return RegExp(r'^[0-9A-F]{6}FF$').hasMatch(hex)
+            ? hex.substring(0, 6)
+            : hex;
+      })
+      .join(',');
+
+  bool _matchesFilament(Map<String, dynamic> item) {
+    final vendor = item['vendor'];
+    final vendorName = vendor is Map ? vendor['name'] : null;
+    final multi = '${item['multi_color_hexes'] ?? ''}'.trim();
+    final colors = multi.isEmpty ? '${item['color_hex'] ?? ''}' : multi;
+    return _material.text.trim().isNotEmpty &&
+        _identity(item['material']) == _identity(_material.text) &&
+        (_vendor.text.trim().isEmpty ||
+            _identity(vendorName) == _identity(_vendor.text)) &&
+        (_selectedVendorId == null ||
+            (vendor is Map && vendor['id'] == _selectedVendorId)) &&
+        (_name.text.trim().isEmpty ||
+            _identity(item['name']) == _identity(_name.text)) &&
+        (_color.text.trim().isEmpty ||
+            _colorIdentity(colors) == _colorIdentity(_color.text)) &&
+        (_diameter.text.trim().isEmpty ||
+            item['diameter'] == _number(_diameter.text)) &&
+        (_weight.text.trim().isEmpty ||
+            item['weight'] == _number(_weight.text));
+  }
+
+  void _prefillDensity() {
+    if (_densityEdited) return;
+    final densities = _filaments
+        .where(
+          (item) => _vendor.text.trim().isNotEmpty && _matchesFilament(item),
+        )
+        .map((item) => item['density'])
+        .whereType<num>()
+        .where((value) => value.isFinite && value > 0)
+        .toSet();
+    // ELEGOO PETG TDS, Physical Properties; source linked in the color spec.
+    final elegooPetg =
+        _identity(_vendor.text) == 'elegoo' &&
+        _identity(_material.text) == 'petg' &&
+        const {'', 'petg', 'elegoo petg'}.contains(_identity(_name.text));
+    _densityHint = densities.length > 1
+        ? 'В Spoolman указаны разные значения. Уточните плотность'
+        : densities.isEmpty && elegooPetg
+        ? 'Из спецификации ELEGOO PETG'
+        : null;
+    _density.text = densities.length == 1
+        ? '${densities.single}'
+        : densities.isEmpty && elegooPetg
+        ? '1.27'
+        : '';
+  }
+
+  void _propertiesChanged(String _) => setState(() {
+    _error = null;
+    _prefillDensity();
+  });
+
+  bool get _protectedColor =>
+      widget.draft.colors.length == 1 &&
+      RegExp(r'^[0-9A-Fa-f]{8}$').hasMatch(widget.draft.colors.single) &&
+      !widget.draft.colors.single.toUpperCase().endsWith('FF');
+
   List<String> _colors() {
+    if (_protectedColor) return widget.draft.colors;
     final raw = _color.text.trim();
-    if (raw.isEmpty) return [];
+    if (widget.draft.colors.length <= 1) {
+      if (raw.isEmpty && widget.draft.colors.isEmpty) return [];
+      final hex = singleRgbHex(raw);
+      if (hex == null) throw SpoolmanException('Введите HEX в формате #RRGGBB');
+      return [hex.substring(1)];
+    }
     final colors = raw
         .split(',')
-        .map((part) => part.trim().replaceAll('#', '').toUpperCase())
+        .map(
+          (part) => part.trim().replaceFirst(RegExp(r'^#'), '').toUpperCase(),
+        )
         .toList();
     if (colors.any(
           (part) => !RegExp(r'^[0-9A-F]{6}([0-9A-F]{2})?$').hasMatch(part),
         ) ||
-        (widget.draft.colors.length <= 1 && colors.length > 1)) {
+        colors.length != widget.draft.colors.length) {
       throw SpoolmanException(
         widget.draft.colors.length > 1
             ? 'Укажите цвета HEX через запятую.'
@@ -250,6 +318,7 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
 
   Future<void> _commit() async {
     if (_saving ||
+        _confirming ||
         _loading ||
         _client == null ||
         _journal == null ||
@@ -257,13 +326,19 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
         _progress.uncertain) {
       return;
     }
-    if (_progress.spoolId == null &&
-        _progress.filamentId == null &&
-        (_createNew
-            ? !(_form.currentState?.validate() ?? false)
-            : _selectedFilamentId == null)) {
-      setState(() => _error = 'Выберите филамент или создайте новый.');
-      return;
+    setState(() => _error = null);
+    if (_progress.spoolId == null && _progress.filamentId == null) {
+      if (_createNew) {
+        final invalid = _form.currentState?.validateGranularly();
+        if (invalid == null) return;
+        if (invalid.isNotEmpty) {
+          await Scrollable.ensureVisible(invalid.first.context, alignment: .2);
+          return;
+        }
+      } else if (_selectedFilamentId == null) {
+        setState(() => _error = 'Выберите филамент или создайте новый.');
+        return;
+      }
     }
     if (_createNew &&
         _progress.vendorId == null &&
@@ -288,9 +363,12 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
         : _createNew
         ? 'UID $uid\n${_vendor.text.trim()} ${_material.text.trim()} ${_name.text.trim()}\n${_color.text.trim()} · ${_density.text.trim()} ${context.tr('г/см³')} · ${_diameter.text.trim()} ${context.tr('мм')}${_weight.text.trim().isEmpty ? '' : ' · ${_weight.text.trim()} ${context.tr('г')}'}'
         : 'UID $uid\n${context.tr('Филамент')} #$_selectedFilamentId · ${chosen.first['name'] ?? chosen.first['material']}';
+    FocusScope.of(context).unfocus();
+    _confirming = true;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: LText(label),
         content: Text(details),
         actions: [
@@ -307,6 +385,7 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
         ],
       ),
     );
+    _confirming = false;
     if (confirmed != true || !mounted) return;
     final client = _client!;
     final journal = _journal!;
@@ -526,8 +605,14 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 16),
-            if (_loading || _saving) const LinearProgressIndicator(),
-            if (_error != null) VoNotice(_error!, error: true),
+            if (_loading || _saving) ...[
+              const LinearProgressIndicator(),
+              const SizedBox(height: 16),
+            ],
+            if (_error != null) ...[
+              VoNotice(_error!, error: true),
+              const SizedBox(height: 20),
+            ],
             if (_loading) const SizedBox(height: 32),
             if (!_loading && _client == null) ...[
               const LText(
@@ -632,20 +717,23 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
                 if (_createNew)
                   Form(
                     key: _form,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         TextFormField(
                           controller: _vendor,
-                          enabled: _progress.vendorId == null,
+                          enabled: !_saving && _progress.vendorId == null,
                           maxLength: 64,
                           decoration: InputDecoration(
                             counterText: '',
-                            labelText: context.tr(
-                              'Производитель (необязательно)',
-                            ),
+                            labelText: context.tr('Производитель'),
+                            helperText: context.tr('Необязательно'),
                           ),
-                          onChanged: (_) =>
-                              setState(() => _selectedVendorId = null),
+                          onChanged: (_) {
+                            _selectedVendorId = null;
+                            _propertiesChanged('');
+                          },
                         ),
                         if (_matchingVendors().length > 1) ...[
                           const LText(
@@ -655,51 +743,71 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
                             ListTile(
                               title: Text('#${vendor['id']} ${vendor['name']}'),
                               selected: _selectedVendorId == _id(vendor),
-                              onTap: () => setState(
-                                () => _selectedVendorId = _id(vendor),
-                              ),
+                              onTap: () => setState(() {
+                                _selectedVendorId = _id(vendor);
+                                _prefillDensity();
+                              }),
                             ),
                         ],
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _material,
+                          enabled: !_saving,
+                          onChanged: _propertiesChanged,
+                          validator: (value) => (value ?? '').trim().isEmpty
+                              ? context.tr('Укажите материал')
+                              : null,
                           maxLength: 64,
                           decoration: InputDecoration(
                             counterText: '',
                             labelText: context.tr('Материал'),
+                            errorMaxLines: 3,
                           ),
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _name,
+                          enabled: !_saving,
+                          onChanged: _propertiesChanged,
                           maxLength: 64,
                           decoration: InputDecoration(
                             counterText: '',
-                            labelText: context.tr(
-                              'Название филамента (необязательно)',
-                            ),
+                            labelText: context.tr('Название филамента'),
+                            helperText: context.tr('Необязательно'),
                           ),
                         ),
                         const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _color,
-                          validator: _validColor,
-                          onChanged: widget.draft.colors.length > 1
-                              ? (_) => setState(() {})
-                              : null,
-                          decoration: InputDecoration(
-                            labelText: context.tr(
-                              widget.draft.colors.length > 1
-                                  ? 'Цвета HEX через запятую (необязательно)'
-                                  : 'Цвет HEX (RGB/RGBA)',
+                        if (_protectedColor) ...[
+                          VoDataRow(
+                            label: 'Цвет',
+                            value: widget.draft.colors.single,
+                          ),
+                          const VoNotice(
+                            'Цвет и прозрачность сохранятся без изменений. Выбор RGB не поддерживает прозрачность этой метки.',
+                          ),
+                        ] else if (widget.draft.colors.length <= 1)
+                          SingleColorField(
+                            controller: _color,
+                            enabled: !_saving,
+                            allowEmpty: widget.draft.colors.isEmpty,
+                            onChanged: _propertiesChanged,
+                          )
+                        else
+                          TextFormField(
+                            controller: _color,
+                            enabled: !_saving,
+                            validator: _validColor,
+                            onChanged: _propertiesChanged,
+                            decoration: InputDecoration(
+                              labelText: context.tr('Цвета HEX через запятую'),
+                              errorMaxLines: 3,
                             ),
                           ),
-                        ),
-                        if (widget.draft.colors.length > 1 &&
-                            _color.text.split(',').length > 1) ...[
+                        if (widget.draft.colors.length > 1) ...[
                           const SizedBox(height: 12),
                           DropdownButtonFormField<String>(
                             initialValue: _multiColorDirection,
+                            isExpanded: true,
                             decoration: InputDecoration(
                               labelText: context.tr('Расположение цветов'),
                             ),
@@ -716,35 +824,53 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
                             validator: (value) => value == null
                                 ? context.tr('Выберите расположение цветов')
                                 : null,
-                            onChanged: (value) =>
-                                setState(() => _multiColorDirection = value),
+                            onChanged: _saving
+                                ? null
+                                : (value) => setState(
+                                    () => _multiColorDirection = value,
+                                  ),
                           ),
                         ],
                         const SizedBox(height: 20),
                         TextFormField(
                           controller: _density,
+                          enabled: !_saving,
+                          onChanged: (_) => setState(() {
+                            _densityEdited = true;
+                            _densityHint = null;
+                          }),
                           validator: _positive,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
                           decoration: InputDecoration(
                             labelText: context.tr('Плотность, г/см³'),
+                            helperText: _densityHint == null
+                                ? null
+                                : context.tr(_densityHint!),
+                            helperMaxLines: 3,
+                            errorMaxLines: 3,
                           ),
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _diameter,
+                          enabled: !_saving,
+                          onChanged: _propertiesChanged,
                           validator: _positive,
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
                           decoration: InputDecoration(
                             labelText: context.tr('Диаметр, мм'),
+                            errorMaxLines: 3,
                           ),
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: _weight,
+                          enabled: !_saving,
+                          onChanged: _propertiesChanged,
                           validator: (value) => (value ?? '').trim().isEmpty
                               ? null
                               : _positive(value),
@@ -752,18 +878,18 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
                             decimal: true,
                           ),
                           decoration: InputDecoration(
-                            labelText: context.tr(
-                              'Номинальный вес пластика, г (необязательно)',
-                            ),
+                            labelText: context.tr('Вес пластика, г'),
+                            helperText: context.tr('Необязательно'),
+                            errorMaxLines: 3,
                           ),
                         ),
                       ],
                     ),
                   ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 FilledButton(
                   onPressed: _saving ? null : _commit,
-                  child: const LText('Создать катушку'),
+                  child: LText(_saving ? 'Сохраняю…' : 'Создать катушку'),
                 ),
               ],
             ],

@@ -7,7 +7,6 @@ import '../widgets/vo_design.dart';
 
 import 'package:provider/provider.dart';
 
-import '../../app_state.dart';
 import '../../core/nfc/flutter_nfc_transport.dart';
 import '../../core/nfc/nfc_service.dart';
 import '../records/record_detail_page.dart';
@@ -17,8 +16,9 @@ import '../../data/openspool/openspool_data.dart';
 import '../../data/openspool/openspool_ntag.dart';
 import '../../data/records/record_repository.dart';
 import '../../data/snapmaker/snapmaker_models.dart';
-import '../../l10n/app_translations.dart';
+
 import '../../services/openspool_tag_service.dart';
+import '../../services/spoolman_fields.dart';
 import '../../data/snapmaker/snapmaker_settings.dart';
 import '../snapmaker/snapmaker_send_dialog.dart';
 import '../nfc/nfc_wait_dialog.dart';
@@ -64,7 +64,6 @@ class _NtagEditorState extends State<NtagEditor> {
   late final TextEditingController _diameterCtrl = TextEditingController(
     text: '1.75',
   );
-  late final TextEditingController _extraCtrl = TextEditingController();
 
   String _brand = 'Generic';
   String _material = 'PLA';
@@ -92,7 +91,6 @@ class _NtagEditorState extends State<NtagEditor> {
     _bedMaxCtrl.text = data.bedMaxTemp?.toString() ?? '';
     _weightCtrl.text = data.weight?.toString() ?? '';
     _diameterCtrl.text = data.diameter?.toString() ?? '';
-    _extraCtrl.text = data.additionalColorHexes.join(', ');
   }
 
   @override
@@ -105,7 +103,7 @@ class _NtagEditorState extends State<NtagEditor> {
     _alphaCtrl.dispose();
     _weightCtrl.dispose();
     _diameterCtrl.dispose();
-    _extraCtrl.dispose();
+
     super.dispose();
   }
 
@@ -115,10 +113,30 @@ class _NtagEditorState extends State<NtagEditor> {
     final isU1 = profile == OpenSpoolProfile.u1;
     final tier = isU1 ? OpenSpoolTier.all : OpenSpoolTier.standard;
     final nfc = context.watch<NfcService>();
+    final original = widget.initialData;
+    if (original != null && original.additionalColorHexes.isNotEmpty) {
+      return VoList(
+        children: [
+          NtagDetails(original, profile, OpenSpoolTier.all),
+          const SizedBox(height: 16),
+          const VoNotice(
+            'Многоцветную метку нельзя менять в одноцветной форме. Сохраните исходную метку на телефоне для записи или экспорта.',
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _busy
+                ? null
+                : () => _saveData(original, profile, OpenSpoolTier.all),
+            icon: const Icon(Icons.save_outlined),
+            label: const LText('Сохранить на телефоне'),
+          ),
+        ],
+      );
+    }
     final blocked = !context.watch<SnapmakerSettingsStore>().configured;
     final data = _buildData();
     final error = _validationError(isU1);
-    final disabled = error != null || _busy;
+    final disabled = error != null || data == null || _busy;
     return VoList(
       children: [
         const Text('NTAG215 / 216'),
@@ -194,7 +212,11 @@ class _NtagEditorState extends State<NtagEditor> {
           ),
         ],
         const SizedBox(height: 12),
-        _ColorField(controller: _colorCtrl, onTap: _pickColor),
+        SingleColorField(
+          controller: _colorCtrl,
+          enabled: !_busy,
+          onChanged: _rebuild,
+        ),
         const SizedBox(height: 16),
         ExpansionTile(
           title: LText(
@@ -265,18 +287,16 @@ class _NtagEditorState extends State<NtagEditor> {
             ],
           ],
         ),
-        if (isU1) ...[
-          const SizedBox(height: 12),
-          _Field(
-            controller: _extraCtrl,
-            label: 'Доп. цвета через запятую',
-            hint: '#FFFFFF, #000000',
-            onChanged: _rebuild,
-          ),
-        ],
+
         const SizedBox(height: 16),
-        if (error != null) VoNotice(error, error: true),
-        if (_writeError != null) VoNotice(_writeError!, error: true),
+        if (error != null) ...[
+          VoNotice(error, error: true),
+          const SizedBox(height: 12),
+        ],
+        if (_writeError != null) ...[
+          VoNotice(_writeError!, error: true),
+          const SizedBox(height: 12),
+        ],
         if (nfc.isAvailable)
           FilledButton.icon(
             onPressed: disabled || nfc.isBusy
@@ -339,31 +359,11 @@ class _NtagEditorState extends State<NtagEditor> {
         (diameter * 100).round() <= 0) {
       return 'Укажите вес и диаметр больше нуля.';
     }
-    if (_extraCtrl.text.split(',').length > 3) {
-      return 'Формат метки поддерживает не больше четырёх цветов.';
-    }
-    if (_extraCtrl.text.trim().isNotEmpty &&
-        _extraCtrl.text
-            .split(',')
-            .any(
-              (color) => !RegExp(r'^#?[a-fA-F0-9]{6}$').hasMatch(color.trim()),
-            )) {
-      return 'Введите цвета в формате #RRGGBB через запятую.';
-    }
+
     return null;
   }
 
   void _rebuild(String _) => setState(() {});
-
-  Future<void> _pickColor() async {
-    final selected = await showDialog<String>(
-      context: context,
-      builder: (_) => ColorPickerDialog(selectedHex: _colorCtrl.text),
-    );
-    if (selected != null && mounted) {
-      setState(() => _colorCtrl.text = selected);
-    }
-  }
 
   Future<void> _pickAlpha() async {
     final selected = await showDialog<String>(
@@ -402,19 +402,21 @@ class _NtagEditorState extends State<NtagEditor> {
       _alphaCtrl.text = 'FF';
       _weightCtrl.text = '1000';
       _diameterCtrl.text = '1.75';
-      _extraCtrl.text = '';
+
       _u1Id = null;
       _ntagType = OpenSpoolNtagType.ntag215;
       _writeError = null;
     });
   }
 
-  OpenSpoolTagData _buildData() {
+  OpenSpoolTagData? _buildData() {
+    final color = singleRgbHex(_colorCtrl.text);
+    if (color == null) return null;
     return OpenSpoolTagData(
       brand: _brand,
       type: _material,
       subtype: _subtype.trim().isEmpty ? null : _subtype.trim(),
-      colorHex: normalizeHexColor(_colorCtrl.text),
+      colorHex: color,
       alpha: _alphaCtrl.text,
       minTemp: _intOrNull(_minCtrl.text),
       maxTemp: _intOrNull(_maxCtrl.text),
@@ -422,11 +424,7 @@ class _NtagEditorState extends State<NtagEditor> {
       bedMaxTemp: _intOrNull(_bedMaxCtrl.text),
       weight: _intOrNull(_weightCtrl.text),
       diameter: _doubleOrNull(_diameterCtrl.text),
-      additionalColorHexes: _extraCtrl.text
-          .split(',')
-          .map((value) => value.trim())
-          .where((value) => value.isNotEmpty)
-          .toList(),
+
       id: _u1Id,
       ntagType: _ntagType,
       uid: widget.initialData?.uid,
@@ -585,57 +583,18 @@ class _AlphaField extends StatelessWidget {
   }
 }
 
-class _ColorField extends StatelessWidget {
-  const _ColorField({required this.controller, required this.onTap});
-
-  final TextEditingController controller;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final raw = controller.text.replaceAll('#', '');
-    final value = int.tryParse(raw, radix: 16);
-    final color = value == null ? null : Color(0xFF000000 | value);
-
-    return TextField(
-      controller: controller,
-      readOnly: true,
-      onTap: onTap,
-      decoration: InputDecoration(
-        label: const LText('Цвет'),
-        hintText: '#RRGGBB',
-        border: const OutlineInputBorder(),
-        suffixIcon: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color:
-                  color ??
-                  Theme.of(context).colorScheme.surfaceContainerHighest,
-              shape: BoxShape.circle,
-              border: Border.all(color: Theme.of(context).colorScheme.outline),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _Field extends StatelessWidget {
   const _Field({
     required this.controller,
     required this.label,
-    this.hint,
+
     this.keyboardType,
     this.onChanged,
   });
 
   final TextEditingController controller;
   final String label;
-  final String? hint;
+
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
 
@@ -647,12 +606,7 @@ class _Field extends StatelessWidget {
       onChanged: onChanged,
       decoration: InputDecoration(
         label: LText(label),
-        hintText: hint == null
-            ? null
-            : AppTranslations.translate(
-                context.watch<AppState>().language,
-                hint!,
-              ),
+
         border: const OutlineInputBorder(),
       ),
     );

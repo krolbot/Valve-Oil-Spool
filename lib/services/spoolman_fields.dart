@@ -1,3 +1,10 @@
+/// Strict RGB input shared by the spool color forms; no fallback color.
+String? singleRgbHex(String input) {
+  final value = input.trim();
+  if (!RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(value)) return null;
+  return '#${value.replaceFirst('#', '').toUpperCase()}';
+}
+
 /// Writable fields in Donkie/Spoolman v0.27.1.
 const Map<String, Set<String>> spoolmanWritableFields = {
   'spool': {

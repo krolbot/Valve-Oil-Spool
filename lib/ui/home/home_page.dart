@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -29,9 +28,9 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
-  static const _nfcChannel = MethodChannel('io.github.krolbot.vospool/nfc');
   StreamSubscription<NFCTag>? _discoveredTags;
   bool _reading = false;
+  bool _readingDiscovered = false;
 
   @override
   void initState() {
@@ -41,7 +40,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _discoveredTags = FlutterNfcKit.tagStream.listen(
         (tag) => unawaited(_readDiscoveredTag(tag)),
       );
-      unawaited(_nfcChannel.invokeMethod<void>('handled'));
     }
   }
 
@@ -51,25 +49,34 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       await read();
     } finally {
-      try {
-        if (Platform.isAndroid) {
-          await _nfcChannel.invokeMethod<void>('handled');
-        }
-      } finally {
-        _reading = false;
-      }
+      _reading = false;
     }
   }
 
-  Future<void> _readDiscoveredTag(NFCTag tag) => _runRead(() async {
-    if (mounted &&
-        ModalRoute.isCurrentOf(context) == true &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-        context.read<AppState>().isLoaded &&
-        !context.read<AppState>().loadFailed) {
-      await readDiscoveredTag(context, tag);
+  Future<void> _readDiscoveredTag(NFCTag tag) async {
+    if (!mounted) return;
+    if (_reading) {
+      if (!_readingDiscovered ||
+          (ModalRoute.isCurrentOf(context) != true &&
+              !context.read<NfcService>().isBusy)) {
+        await completeDiscoveredTag();
+      }
+      return;
     }
-  });
+    if (ModalRoute.isCurrentOf(context) != true ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+        !context.read<AppState>().isLoaded ||
+        context.read<AppState>().loadFailed) {
+      await completeDiscoveredTag();
+      return;
+    }
+    _readingDiscovered = true;
+    try {
+      await _runRead(() => readDiscoveredTag(context, tag));
+    } finally {
+      _readingDiscovered = false;
+    }
+  }
 
   @override
   void dispose() {

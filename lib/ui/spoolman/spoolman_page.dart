@@ -400,12 +400,12 @@ class _SpoolmanPageState extends State<SpoolmanPage> {
         : const <String, dynamic>{};
     final id = spool['id'];
     final archived = spool['archived'] == true;
+    final multi = '${filament['multi_color_hexes'] ?? ''}'.trim();
     return Card(
       child: ListTile(
         selected: _selectedId == id,
         leading: _ColorChip(
-          hex:
-              '${filament['multi_color_hexes'] ?? filament['color_hex'] ?? ''}',
+          hex: multi.isEmpty ? '${filament['color_hex'] ?? ''}' : multi,
         ),
         title: LText(
           '#$id ${filament['name'] ?? filament['material'] ?? context.tr('Без названия')}',
@@ -947,13 +947,40 @@ class _ColorChip extends StatelessWidget {
   final String hex;
   @override
   Widget build(BuildContext context) {
-    final raw = hex.split(',').first.replaceAll('#', '');
-    final rgb = raw.length >= 6
-        ? int.tryParse(raw.substring(0, 6), radix: 16)
-        : null;
-    return CircleAvatar(
-      backgroundColor: rgb == null ? VoDesign.inset : Color(0xFF000000 | rgb),
-      child: const Icon(Icons.inventory_2_outlined),
+    final colors = hex.split(',').map((part) {
+      final raw = part.trim().replaceFirst('#', '');
+      if (!RegExp(r'^(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$').hasMatch(raw)) {
+        return null;
+      }
+      final rgb = int.parse(raw.substring(0, 6), radix: 16);
+      final alpha = raw.length == 8
+          ? int.parse(raw.substring(6), radix: 16)
+          : 255;
+      return Color((alpha << 24) | rgb);
+    }).toList();
+    return Semantics(
+      label: hex,
+      child: SizedBox.square(
+        dimension: 40,
+        child: ClipOval(
+          child: colors.any((color) => color == null)
+              ? const ColoredBox(
+                  color: VoDesign.inset,
+                  child: Icon(Icons.inventory_2_outlined),
+                )
+              : Row(
+                  children: [
+                    for (final color in colors)
+                      Expanded(
+                        child: ColoredBox(
+                          color: color!,
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ),
     );
   }
 }

@@ -41,7 +41,11 @@ For a decoded and unlinked Valve Oil, QIDI, OpenSpool or U1 tag, the app SHALL p
 
 #### Scenario: Required values absent
 - **WHEN** a suitable filament is not in Spoolman and the tag lacks density or diameter
-- **THEN** the app requires those values, does not invent them, and preserves the scanned properties on correction or connection setup
+- **THEN** the app requires values still missing after sourced prefilling, does not invent them, and preserves the scanned properties on correction or connection setup
+
+#### Scenario: Explicit density source
+- **WHEN** density can be sourced from an unambiguous exact matching Spoolman filament or a verified product specification
+- **THEN** the app offers an editable value; exact Spoolman density takes priority, conflicting positive finite server densities require manual input, and only exact Elegoo + PETG with an empty, PETG or Elegoo PETG name gets 1.27 g/cm³ from the official TDS linked in `unify-single-spool-color`; other products get no guessed default
 
 #### Scenario: Existing material in inventory
 - **WHEN** exact matching filaments exist
