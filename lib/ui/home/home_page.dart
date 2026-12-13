@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
+import '../../services/app_update_controller.dart';
+import '../settings/app_updates_page.dart';
 import '../../core/nfc/nfc_service.dart';
 import '../../l10n/app_translations.dart';
 import '../nfc/nfc_page.dart';
@@ -66,6 +68,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
+    final updates = context.watch<AppUpdateController?>();
     if (!appState.isLoaded) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -98,6 +101,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       onPopInvokedWithResult: _onPopInvoked,
       child: Scaffold(
         appBar: AppBar(
+          actions: [
+            if (updates?.hasUpdate ?? false)
+              IconButton(
+                tooltip: t('Доступно обновление'),
+                icon: const Icon(Icons.system_update),
+                onPressed: () => AppUpdatesPage.open(context),
+              ),
+          ],
           title: const Row(
             children: [VoMark(), SizedBox(width: 8), Text('VO Spool')],
           ),

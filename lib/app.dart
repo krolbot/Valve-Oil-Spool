@@ -7,6 +7,7 @@ import 'data/qidi/qidi_lists_store.dart';
 import 'data/records/record_repository.dart';
 import 'data/snapmaker/snapmaker_settings.dart';
 import 'services/snapmaker_status_service.dart';
+import 'services/app_update_controller.dart';
 import 'ui/home/home_page.dart';
 import 'ui/widgets/vo_design.dart';
 
@@ -17,6 +18,7 @@ class NfcSpoolApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(lazy: false, create: (_) => AppUpdateController()..initialize()),
         ChangeNotifierProvider(create: (_) => NfcService()..ensureLoaded()),
         ChangeNotifierProvider(create: (_) => AppState()..ensureLoaded()),
         ChangeNotifierProvider(create: (_) => QidiListsStore()..ensureLoaded()),

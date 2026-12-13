@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_state.dart';
+import '../../services/app_update_controller.dart';
+import 'app_updates_page.dart';
 import '../../data/openspool/openspool_data.dart';
 import '../../data/qidi/qidi_data.dart';
 import '../../data/qidi/qidi_lists_store.dart';
@@ -39,6 +41,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final lists = context.watch<QidiListsStore>();
+    final updates = context.watch<AppUpdateController?>();
 
     return VoList(
       children: [
@@ -195,6 +198,15 @@ class _SettingsPageState extends State<SettingsPage> {
             );
           },
         ),
+        if (updates != null && updates.supported)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.system_update),
+            title: const LText('Обновления приложения'),
+            subtitle: updates.hasUpdate ? const LText('Доступна новая версия.') : null,
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => AppUpdatesPage.open(context),
+          ),
         const SizedBox(height: 4),
         TextButton.icon(
           onPressed: _openRepository,

@@ -7,11 +7,17 @@ import 'package:nfc_spool/app.dart';
 
 void main() {
   const nfcChannel = MethodChannel('flutter_nfc_kit/method');
+  const updateChannel = MethodChannel('io.github.krolbot.vospool/updates');
   const packageInfoChannel = MethodChannel(
     'dev.fluttercommunity.plus/package_info',
   );
 
   setUp(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          updateChannel,
+          (_) async => {'phase': 'idle'},
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(nfcChannel, (call) async {
           if (call.method == 'getNFCAvailability') {
@@ -39,13 +45,18 @@ void main() {
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(updateChannel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(nfcChannel, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(packageInfoChannel, null);
   });
 
   testWidgets('app starts on the NFC tab', (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+    SharedPreferences.setMockInitialValues({
+      'app_language': 'ru',
+      'updates_automatic': false,
+    });
     await tester.pumpWidget(const NfcSpoolApp());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -65,7 +76,10 @@ void main() {
   testWidgets('tag and settings tabs work without NFC', (
     WidgetTester tester,
   ) async {
-    SharedPreferences.setMockInitialValues({'app_language': 'ru'});
+    SharedPreferences.setMockInitialValues({
+      'app_language': 'ru',
+      'updates_automatic': false,
+    });
     await tester.pumpWidget(const NfcSpoolApp());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
