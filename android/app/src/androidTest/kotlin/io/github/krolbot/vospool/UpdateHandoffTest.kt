@@ -2,7 +2,7 @@ package io.github.krolbot.vospool
 
 import android.app.DownloadManager
 import android.content.Context
-import android.net.Uri
+import org.json.JSONObject
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -90,6 +90,46 @@ class UpdateHandoffTest {
         foreign.copyTo(file, overwrite = true)
         assertFalse(AppUpdater(context).validate(target))
         file.delete()
+    }
+
+    @Test
+    fun startRealDownload() {
+        val data = JSONObject(File(context.getExternalFilesDir("fixtures"), "published.json").readText())
+        val target = AppUpdater.Release(data.getString("version"), 11, data.getLong("size"),
+            data.getString("sha256"),
+            "https://github.com/krolbot/Valve-Oil-Spool/releases/download/v${data.getString("version")}/VO-Spool-${data.getString("version")}.apk", "Download test")
+        assertEquals("waiting", await { AppUpdater(context).download(target, it) }["phase"])
+        assertTrue(prefs.getLong("downloadId", -1) > 0)
+    }
+
+    @Test
+    fun cancelRestoredRealDownload() {
+        val id = prefs.getLong("downloadId", -1)
+        assertTrue(id > 0)
+        assertEquals("idle", await(AppUpdater(context)::cancel)["phase"])
+        context.getSystemService(DownloadManager::class.java).query(DownloadManager.Query().setFilterById(id)).use {
+            assertFalse(it.moveToFirst())
+        }
+        assertFalse(prefs.contains("downloadId"))
+    }
+
+    @Test
+    fun downloadedOlderReleaseIsRejectedAfterProcessRestart() {
+        assertTrue(prefs.getLong("downloadId", -1) > 0)
+        val updater = AppUpdater(context)
+        val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(3)
+        while (System.nanoTime() < deadline) {
+            val state = await(updater::status)
+            if (state["phase"] == "error") {
+                // The genuine public APK has an older native version and a release signer,
+                // whereas this isolated test install is debug-signed. Never hand it off.
+                assertEquals("invalid_apk", state["error"])
+                return
+            }
+            assertTrue(state["phase"] in setOf("waiting", "downloading"))
+            Thread.sleep(250)
+        }
+        fail("DownloadManager did not complete the real public APK download")
     }
 
     @Test

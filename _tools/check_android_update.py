@@ -2,6 +2,8 @@
 import re
 import subprocess
 import time
+import urllib.request
+from pathlib import Path
 import xml.etree.ElementTree as ET
 
 PACKAGE = "io.github.krolbot.vospool"
@@ -9,7 +11,7 @@ RUNNER = PACKAGE + ".test/androidx.test.runner.AndroidJUnitRunner"
 
 
 def adb(*args):
-    return subprocess.check_output(["adb", "-e", *args], text=True, timeout=120)
+    return subprocess.check_output(["adb", "-e", *args], text=True, timeout=240)
 
 
 def instrument(method):
@@ -43,6 +45,14 @@ def main():
     adb("shell", "mkdir", "-p", folder)
     adb("push", "update-fixture.apk", folder + "/candidate.apk")
     instrument(PACKAGE + ".AppUpdaterTest")
+    url = "https://github.com/krolbot/Valve-Oil-Spool/releases/download/v0.3.3/build-info.json"
+    with urllib.request.urlopen(url, timeout=60) as response:
+        Path("published.json").write_bytes(response.read())
+    adb("push", "published.json", folder + "/published.json")
+    for outcome in ["cancelRestoredRealDownload", "downloadedOlderReleaseIsRejectedAfterProcessRestart"]:
+        instrument(PACKAGE + ".UpdateHandoffTest#startRealDownload")
+        adb("shell", "am", "kill", PACKAGE)
+        instrument(PACKAGE + ".UpdateHandoffTest#" + outcome)
     for method in ["validatedDownloadRestoresAndCancellationRemovesOnlyUpdaterFiles",
                    "foreignPackageIsRejectedDespiteMatchingSizeAndDigest",
                    "tamperedArchiveIsRejectedAgainAtInstallTime"]:

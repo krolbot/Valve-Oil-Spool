@@ -78,23 +78,36 @@ class AppTranslations {
     'Установлена актуальная версия.': 'Your app is up to date.',
     'Доступна новая версия.': 'A new version is available.',
     'Скачиваем обновление…': 'Downloading update…',
-    'Ожидаем скачивания. Проверьте подключение к интернету.': 'Waiting to download. Check your internet connection.',
+    'Ожидаем скачивания. Проверьте подключение к интернету.':
+        'Waiting to download. Check your internet connection.',
     'Обновление готово к установке.': 'Update ready to install.',
-    'Разрешите VO Spool устанавливать обновления в настройках Android.': 'Allow VO Spool to install updates in Android settings.',
-    'APK не прошёл проверку. Скачайте обновление заново.': 'APK verification failed. Download the update again.',
-    'Данные обновления некорректны. Повторите проверку позже.': 'Invalid update information. Check again later.',
-    'GitHub временно ограничил запросы. Повторите проверку позже.': 'GitHub is temporarily limiting requests. Check again later.',
-    'Не удалось сохранить обновление. Проверьте свободное место.': 'Could not save the update. Check available storage.',
-    'Не удалось открыть установщик Android. Повторите попытку.': 'Could not open the Android installer. Try again.',
-    'Не удалось скачать обновление. Проверьте сеть и свободное место.': 'Could not download the update. Check your connection and storage.',
-    'Не удалось проверить обновления. Проверьте подключение к интернету.': 'Could not check for updates. Check your internet connection.',
-    'Обновление сейчас недоступно. Повторите попытку.': 'Updates are currently unavailable. Try again.',
-    'Можно закрыть этот экран — скачивание продолжится.': 'You can leave this screen. The download will continue.',
+    'Разрешите VO Spool устанавливать обновления в настройках Android.':
+        'Allow VO Spool to install updates in Android settings.',
+    'APK не прошёл проверку. Скачайте обновление заново.':
+        'APK verification failed. Download the update again.',
+    'Данные обновления некорректны. Повторите проверку позже.':
+        'Invalid update information. Check again later.',
+    'GitHub временно ограничил запросы. Повторите проверку позже.':
+        'GitHub is temporarily limiting requests. Check again later.',
+    'Не удалось сохранить обновление. Проверьте свободное место.':
+        'Could not save the update. Check available storage.',
+    'Не удалось открыть установщик Android. Повторите попытку.':
+        'Could not open the Android installer. Try again.',
+    'Не удалось скачать обновление. Проверьте сеть и свободное место.':
+        'Could not download the update. Check your connection and storage.',
+    'Не удалось проверить обновления. Проверьте подключение к интернету.':
+        'Could not check for updates. Check your internet connection.',
+    'Обновление сейчас недоступно. Повторите попытку.':
+        'Updates are currently unavailable. Try again.',
+    'Можно закрыть этот экран — скачивание продолжится.':
+        'You can leave this screen. The download will continue.',
     'Скачать обновление': 'Download update',
     'Установить обновление': 'Install update',
     'Разрешить установку': 'Allow installation',
     'Проверить обновления': 'Check for updates',
     'Что нового': 'What’s new',
+    'Не удалось сохранить настройку. Повторите попытку.':
+        'Could not save this setting. Please try again.',
     'Проверять обновления автоматически': 'Check for updates automatically',
     'Установленная версия: ': 'Installed version: ',
     ' МБ': ' MB',

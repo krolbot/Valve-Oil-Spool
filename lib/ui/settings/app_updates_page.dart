@@ -133,6 +133,8 @@ class AppUpdatesPage extends StatelessWidget {
               value: updates.automatic,
               onChanged: updates.busy ? null : updates.setAutomatic,
             ),
+            if (updates.preferenceError != null)
+              const LText('Не удалось сохранить настройку. Повторите попытку.'),
           ],
         ),
       ),

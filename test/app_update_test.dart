@@ -92,6 +92,34 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
+  test(
+    'initialization failure can be retried on the same controller',
+    () async {
+      var attempts = 0;
+      final c = AppUpdateController(
+        service: service,
+        channel: channel,
+        supported: true,
+        packageInfo: () async {
+          if (++attempts == 1) throw StateError('Temporary platform failure');
+          return PackageInfo(
+            appName: 'VO Spool',
+            packageName: updatePackage,
+            version: '0.3.3',
+            buildNumber: '9',
+          );
+        },
+      );
+      controllers.add(c);
+      await c.initialize();
+      expect(c.phase, UpdatePhase.error);
+      await c.retry();
+      expect(c.phase, UpdatePhase.idle);
+      await c.check();
+      expect(c.phase, UpdatePhase.available);
+      expect(attempts, 2);
+    },
+  );
   test('catalog binds release, APK and build info', () async {
     final requests = <Uri>[];
     final api = AppUpdateService(

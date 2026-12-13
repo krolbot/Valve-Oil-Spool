@@ -44,6 +44,7 @@ class AppUpdateController extends ChangeNotifier with WidgetsBindingObserver {
   Timer? _timer;
   Future<void>? _initialization;
   bool _disposed = false;
+  bool _observing = false;
   bool _refreshing = false;
   bool _foreground = true;
   int _revision = 0;
@@ -54,6 +55,7 @@ class AppUpdateController extends ChangeNotifier with WidgetsBindingObserver {
   UpdatePhase phase = UpdatePhase.idle;
   AppRelease? release;
   String? error;
+  String? preferenceError;
   int downloadedBytes = 0;
 
   bool get hasDownload => const {
@@ -70,7 +72,12 @@ class AppUpdateController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> initialize() => _initialization ??= _initialize();
   Future<void> _initialize() async {
     if (!supported) return;
-    WidgetsBinding.instance.addObserver(this);
+    if (!_observing) {
+      WidgetsBinding.instance.addObserver(this);
+      _observing = true;
+    }
+    phase = UpdatePhase.idle;
+    error = null;
     busy = true;
     _notify();
     try {
@@ -104,10 +111,11 @@ class AppUpdateController extends ChangeNotifier with WidgetsBindingObserver {
         throw const UpdateException('storage');
       }
       automatic = value;
+      preferenceError = null;
       _notify();
       if (value) await check(automaticCheck: true);
     } catch (_) {
-      error = 'storage';
+      preferenceError = 'storage';
       _notify();
     }
   }
@@ -150,7 +158,7 @@ class AppUpdateController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> retry() async {
     if (busy) return;
-    if (_installedCode == 0) {
+    if (_installedCode == 0 || _preferences == null) {
       _initialization = null;
       await initialize();
       return;
