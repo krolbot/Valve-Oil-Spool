@@ -11,7 +11,6 @@ import '../spoolman/spoolman_connection.dart';
 import '../widgets/l_text.dart';
 import '../widgets/vo_design.dart';
 import 'app_updates_page.dart';
-import 'legacy_qidi_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -60,14 +59,14 @@ class SettingsPage extends StatelessWidget {
             LText('Метки', style: heading),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('OpenSpool / Snapmaker U1'),
+              title: const Text('OpenSpool'),
               subtitle: const LText('Показывать при записи метки'),
-              value: app.otherTagFormatsEnabled,
-              onChanged: app.savingOtherTagFormats
+              value: app.openSpoolEnabled,
+              onChanged: app.savingOpenSpool
                   ? null
                   : (enabled) async {
                       try {
-                        await app.setOtherTagFormatsEnabled(enabled);
+                        await app.setOpenSpoolEnabled(enabled);
                       } catch (_) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -81,15 +80,51 @@ class SettingsPage extends StatelessWidget {
                       }
                     },
             ),
-            ListTile(
+            SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.nfc),
+              title: const Text('Snapmaker U1'),
+              subtitle: const LText('Показывать при записи метки'),
+              value: app.snapmakerU1Enabled,
+              onChanged: app.savingSnapmakerU1
+                  ? null
+                  : (enabled) async {
+                      try {
+                        await app.setSnapmakerU1Enabled(enabled);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: LText(
+                                'Не удалось сохранить настройку. Повторите попытку.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               title: const LText('Старые метки QIDI'),
-              subtitle: LText(
-                app.legacyQidiEnabled ? 'Запись разрешена' : 'Только чтение',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => LegacyQidiPage.open(context),
+              subtitle: const LText('Разрешить запись QIDI'),
+              value: app.legacyQidiEnabled,
+              onChanged: app.savingLegacyQidi
+                  ? null
+                  : (enabled) async {
+                      try {
+                        await app.setLegacyQidiEnabled(enabled);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: LText(
+                                'Не удалось сохранить настройку. Повторите попытку.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    },
             ),
             const Divider(height: 32),
             LText('Приложение', style: heading),

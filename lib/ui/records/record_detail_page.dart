@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../settings/legacy_qidi_page.dart';
+import '../settings/settings_page.dart';
 import '../snapmaker/snapmaker_settings_page.dart';
 
 import 'package:file_picker/file_picker.dart';
@@ -127,7 +127,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               const SizedBox(height: 16),
               if (!context.watch<AppState>().canWriteQidi(qidi))
                 OutlinedButton.icon(
-                  onPressed: _busy ? null : () => LegacyQidiPage.open(context),
+                  onPressed: _busy ? null : () => SettingsPage.open(context),
                   icon: const Icon(Icons.settings_outlined),
                   label: const LText('Настроить запись QIDI'),
                 )

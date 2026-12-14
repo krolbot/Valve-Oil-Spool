@@ -80,11 +80,35 @@ class QidiListsStore extends ChangeNotifier {
       throw const FormatException('В CFG нет активных материалов');
     }
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_cfgTextKey, text);
-    if (name != null && name.trim().isNotEmpty) {
-      await prefs.setString(_cfgNameKey, name.trim());
-      _cfgName = name.trim();
+    final oldText = prefs.getString(_cfgTextKey);
+    final oldName = prefs.getString(_cfgNameKey);
+    try {
+      if (name != null &&
+          name.trim().isNotEmpty &&
+          !await prefs.setString(_cfgNameKey, name.trim())) {
+        throw StateError(_cfgNameKey);
+      }
+      if (!await prefs.setString(_cfgTextKey, text)) {
+        throw StateError(_cfgTextKey);
+      }
+    } catch (_) {
+      try {
+        if (oldName == null) {
+          await prefs.remove(_cfgNameKey);
+        } else {
+          await prefs.setString(_cfgNameKey, oldName);
+        }
+        if (oldText == null) {
+          await prefs.remove(_cfgTextKey);
+        } else {
+          await prefs.setString(_cfgTextKey, oldText);
+        }
+      } catch (e) {
+        debugPrint('Could not restore QIDI CFG after failed import: $e');
+      }
+      rethrow;
     }
+    if (name != null && name.trim().isNotEmpty) _cfgName = name.trim();
     _slots = slots;
     _loadFailed = false;
     notifyListeners();
@@ -92,8 +116,20 @@ class QidiListsStore extends ChangeNotifier {
 
   Future<void> clearCfg() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_cfgTextKey);
-    await prefs.remove(_cfgNameKey);
+    final oldText = prefs.getString(_cfgTextKey);
+    final oldName = prefs.getString(_cfgNameKey);
+    try {
+      if (!await prefs.remove(_cfgNameKey)) throw StateError(_cfgNameKey);
+      if (!await prefs.remove(_cfgTextKey)) throw StateError(_cfgTextKey);
+    } catch (_) {
+      try {
+        if (oldName != null) await prefs.setString(_cfgNameKey, oldName);
+        if (oldText != null) await prefs.setString(_cfgTextKey, oldText);
+      } catch (e) {
+        debugPrint('Could not restore QIDI CFG after failed reset: $e');
+      }
+      rethrow;
+    }
     _slots = null;
     _cfgName = null;
     _loadFailed = false;
