@@ -2,7 +2,7 @@ name: nfc_spool
 description: "Android NFC tool for reading and writing QIDI and OpenSpool filament tags."
 publish_to: 'none'
 
-version: 0.3.13+20
+version: 0.3.14+21
 
 environment:
   sdk: ^3.14.3

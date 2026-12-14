@@ -12,6 +12,20 @@ import '../widgets/vo_design.dart';
 import 'spoolman_connection.dart';
 import 'spoolman_page.dart';
 
+// Spoolman built-ins: github.com/Donkie/Spoolman/blob/bdb92b17935b20cead4469ed57c9b7405edfdf4f/client_v2/src/lib/data/materials.ts
+const _materialDensities = <String, double>{
+  'pla': 1.24,
+  'petg': 1.27,
+  'abs': 1.04,
+  'asa': 1.05,
+  'tpu': 1.21,
+  'nylon': 1.52,
+  'pc': 1.3,
+  'pva': 1.23,
+  'hips': 1.03,
+  'pp': 0.9,
+};
+
 class SpoolmanImportPage extends StatefulWidget {
   const SpoolmanImportPage({required this.draft, super.key});
   final SpoolmanImportDraft draft;
@@ -252,20 +266,16 @@ class _SpoolmanImportPageState extends State<SpoolmanImportPage> {
         .whereType<num>()
         .where((value) => value.isFinite && value > 0)
         .toSet();
-    // ELEGOO PETG TDS, Physical Properties; source linked in the color spec.
-    final elegooPetg =
-        _identity(_vendor.text) == 'elegoo' &&
-        _identity(_material.text) == 'petg' &&
-        const {'', 'petg', 'elegoo petg'}.contains(_identity(_name.text));
+    final preset = _materialDensities[_identity(_material.text)];
     _densityHint = densities.length > 1
         ? 'В Spoolman указаны разные значения. Уточните плотность'
-        : densities.isEmpty && elegooPetg
-        ? 'Из спецификации ELEGOO PETG'
+        : densities.isEmpty && preset != null
+        ? 'Типовая плотность материала (приблизительно)'
         : null;
     _density.text = densities.length == 1
         ? '${densities.single}'
-        : densities.isEmpty && elegooPetg
-        ? '1.27'
+        : densities.isEmpty && preset != null
+        ? '$preset'
         : '';
   }
 

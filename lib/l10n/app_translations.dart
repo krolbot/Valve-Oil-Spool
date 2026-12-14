@@ -353,6 +353,8 @@ class AppTranslations {
     "ID производителя": "Vendor ID",
     "Название": "Name",
     "Плотность, г/см³": "Density, g/cm³",
+    "Типовая плотность материала (приблизительно)":
+        "Typical material density (approximate)",
     "Цена": "Price",
     "Валюта": "Currency",
     "Номинальный вес пластика, г": "Nominal filament weight, g",
