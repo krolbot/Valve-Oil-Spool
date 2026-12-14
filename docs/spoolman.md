@@ -31,12 +31,35 @@ If a save fails or another client changes the same field, refresh before retryin
 
 ## Assign printer slots
 
-Open a spool and select a Box slot or the external holder. Select an assigned
-slot again to clear it. Archived spools cannot be assigned. Changes during a
-print or pause require confirmation.
+Open a spool to see its current assignment. Use **Assign to a slot** or
+**Choose another slot** to open the chooser. Only boxes confirmed online by
+Moonraker are offered, with positions A–D (for example 1A–1D), plus the
+external holder (slot 16). The chooser shows Spoolman assignments and physical
+insertion separately: an unassigned position may still contain a spool.
+Assigned positions show the spool ID; assignments in offline boxes remain
+visible and can be cleared, but those boxes cannot receive new assignments.
+Confirm before assigning or replacing a spool. Use **Clear assignment** beside
+each assigned position to remove it. Archived spools cannot be assigned.
+Changes during a print or pause require an explicit warning and confirmation.
+If the printer's slot status or box topology is unavailable, refresh it before
+changing an assignment or removing a spool.
 
 For Valve Oil's RFID association, let the **Box read the tag in the slot first**,
 then assign the spool. This is separate from linking the tag in Spoolman.
+
+## Archive or delete a spool
+
+In spool details, choose **Archive** to hide an unassigned spool from the
+active list without removing its Spoolman inventory or NFC links. Choose
+**Restore from archive** to show it again; restoring does not assign a slot.
+The **Include archived** filter shows archived spools in the inventory.
+
+**Delete spool** permanently removes only the spool record from Spoolman and
+unlinks its NFC tags there. It does not erase the physical tag or delete its
+filament or vendor. Both archive and delete require confirmation and a verified
+printer state with no slot pointing to the spool. Clear any assignments
+explicitly first; the app never unloads a physical spool for you. If the
+server's deletion outcome cannot be verified, inspect Spoolman before retrying.
 
 ## Link and find NFC tags
 
@@ -77,6 +100,8 @@ Requests go through Moonraker's `/server/spoolman/proxy` to Spoolman `/v1/*`.
 - Import: `POST /v1/vendor`, `POST /v1/filament`, `POST /v1/spool` as needed, then UID link.
 - UID link: `POST /v1/spool/{id}/tag`.
 - Gross weight: `PUT /v1/spool/{id}/measure`.
+- Archive/restore: `PATCH /v1/spool/{id}` with `archived`.
+- Permanent deletion: `DELETE /v1/spool/{id}`, then `GET /v1/spool/{id}` to confirm absence.
 - Slot assignment: `VO_SPOOLMAN_SLOT SLOT=0..16 SPOOL=<positive ID or 0>`, followed by a `vo_spoolman` status read.
 
 - [Spoolman API models](https://github.com/Donkie/Spoolman/tree/ff8efd517b76a4b2783f29c89e9b9fbcd8cd167b/spoolman/api/v1)

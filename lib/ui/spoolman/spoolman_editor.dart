@@ -191,8 +191,6 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
   final _extras = <String, Object?>{};
   final _extraOriginal = <String, Object?>{};
   final _cleared = <String>{};
-  late final bool _originalArchived;
-  late bool _archived;
   String? _error;
   String get _singleColorInput {
     final raw = '${widget.value['color_hex'] ?? ''}'.trim().toUpperCase();
@@ -213,6 +211,7 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
       .where(
         (field) =>
             field != 'extra' &&
+            !(widget.entity == 'spool' && field == 'archived') &&
             field != 'multi_color_hexes' &&
             field != 'multi_color_direction' &&
             !(field == 'color_hex' && _protectedColor),
@@ -222,9 +221,6 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
   @override
   void initState() {
     super.initState();
-    _originalArchived = widget.value['archived'] == true;
-    _archived = _originalArchived;
-
     for (final field in fields) {
       final value = _original(field);
       _text[field] = TextEditingController(
@@ -281,10 +277,6 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
     try {
       final changed = <String, dynamic>{};
       for (final field in fields) {
-        if (field == 'archived') {
-          if (_archived != _originalArchived) changed[field] = _archived;
-          continue;
-        }
         if (field == 'color_hex') {
           final input = _text[field]!.text;
           if ((singleRgbHex(input) ?? input.trim()) != _singleColorInput) {
@@ -339,14 +331,6 @@ class _SpoolmanEditorState extends State<SpoolmanEditor> {
   }
 
   Widget _field(String field) {
-    if (field == 'archived') {
-      return SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: LText(spoolmanLabel(field)),
-        value: _archived,
-        onChanged: (v) => setState(() => _archived = v),
-      );
-    }
     if (field == 'color_hex') {
       return SingleColorField(
         controller: _text[field]!,
