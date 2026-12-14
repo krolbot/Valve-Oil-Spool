@@ -2,8 +2,8 @@
 
 ## 1. Spoolman density form
 
-- [ ] 1.1 Replace the ELEGOO-only fallback with exact common-material density presets from Spoolman's pinned built-in list, preserving exact saved density, conflict, manual-edit and unknown-material precedence; inspect create/reuse/update callers and run `flutter analyze` (no tests).
-- [ ] 1.2 Label preset values as approximate in the form, localize the label, and verify source inspection and `flutter analyze` show the label only for material presets, not exact saved data or user input.
+- [x] 1.1 Replace the ELEGOO-only fallback with exact common-material density presets from Spoolman's pinned built-in list, preserving exact saved density, conflict, manual-edit and unknown-material precedence; inspect create/reuse/update callers and run `flutter analyze` (no tests).
+- [x] 1.2 Label preset values as approximate in the form, localize the label, and verify source inspection and `flutter analyze` show the label only for material presets, not exact saved data or user input.
 
 ## 2. Signed release
 
