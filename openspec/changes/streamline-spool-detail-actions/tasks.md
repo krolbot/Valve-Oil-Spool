@@ -2,9 +2,10 @@
 
 ## 1. Printer assignment in spool detail
 
-- [x] 1.1 Replace the 17-button grid with actual current assignment(s), explicit remove actions and a Box-grouped slot chooser; review source paths for unassigned, assigned, occupied, printing, archived and unavailable states without issuing printer commands.
-- [x] 1.2 Preserve `_bind` confirmation, occupant-change and printer read-back guards through the chooser; inspect all call paths and run `flutter analyze --no-pub`.
-- [x] 1.3 Update `docs/spoolman.md` slot instructions to match the controls and review the rendered copy for clear Box/position labels.
+- [x] 1.1 Read and validate Moonraker box count, online flags and physical insertion separately from all Spoolman assignments; fail closed on missing or contradictory topology, retaining assignments in offline boxes and across all slot IDs.
+- [x] 1.2 Show actual assignments including offline boxes; choose only online Box A–D positions and external slot 16, distinguishing physical insertion from an absent Spoolman mapping.
+- [x] 1.3 Preserve `_bind` confirmation, printing, occupant-change and read-back guards, recheck online availability for new assignments and allow guarded removal of offline assignments.
+- [x] 1.4 Update `docs/spoolman.md` and RU/EN copy for the actual topology and slot labels; review assigned, unassigned, occupied, offline, printing, archived and unavailable states without printer writes.
 
 ## 2. Spool lifecycle actions
 
@@ -15,4 +16,4 @@
 ## 3. Combined source verification
 
 - [x] 3.1 Format touched Dart files, run `flutter analyze --no-pub`, `flutter build bundle --debug --no-pub`, `openspec validate streamline-spool-detail-actions --strict --no-interactive` and `git diff --check`; inspect resulting diff for unrelated files and prohibited test additions.
-- [ ] 3.2 Commit and fast-forward push source changes to `krolbot/main`; verify the exact remote SHA and record CI status without building or publishing an APK.
+- [x] 3.2 Commit and fast-forward push source changes to `krolbot/main`; verify the exact remote SHA and record CI status without building or publishing an APK.

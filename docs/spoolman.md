@@ -32,13 +32,17 @@ If a save fails or another client changes the same field, refresh before retryin
 ## Assign printer slots
 
 Open a spool to see its current assignment. Use **Assign to a slot** or
-**Choose another slot** to open the chooser: Box 1–4 each have four numbered
-positions; the external holder follows them. Occupied positions show the spool
-ID. Confirm before assigning or replacing a spool. Use **Clear assignment**
-beside each assigned position to remove it. Archived spools cannot be assigned.
+**Choose another slot** to open the chooser. Only boxes confirmed online by
+Moonraker are offered, with positions A–D (for example 1A–1D), plus the
+external holder (slot 16). The chooser shows Spoolman assignments and physical
+insertion separately: an unassigned position may still contain a spool.
+Assigned positions show the spool ID; assignments in offline boxes remain
+visible and can be cleared, but those boxes cannot receive new assignments.
+Confirm before assigning or replacing a spool. Use **Clear assignment** beside
+each assigned position to remove it. Archived spools cannot be assigned.
 Changes during a print or pause require an explicit warning and confirmation.
-If the printer's slot status is unavailable, refresh it before changing an
-assignment or removing a spool.
+If the printer's slot status or box topology is unavailable, refresh it before
+changing an assignment or removing a spool.
 
 For Valve Oil's RFID association, let the **Box read the tag in the slot first**,
 then assign the spool. This is separate from linking the tag in Spoolman.

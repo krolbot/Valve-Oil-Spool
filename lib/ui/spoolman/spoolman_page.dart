@@ -520,7 +520,7 @@ class _StatusCard extends StatelessWidget {
 
   String _slot(BuildContext context, int slot) => slot == 16
       ? context.tr('Внешняя катушка')
-      : 'Box ${slot ~/ 4 + 1} · ${slot % 4 + 1}';
+      : 'Box ${slot ~/ 4 + 1} · ${slot ~/ 4 + 1}${'ABCD'[slot % 4]}';
 
   @override
   Widget build(BuildContext context) => ExpansionTile(
@@ -582,7 +582,7 @@ class _SpoolDetailState extends State<_SpoolDetail> {
 
   String _slotName(BuildContext context, int slot) => slot == 16
       ? context.tr('Внешняя катушка')
-      : 'Box ${slot ~/ 4 + 1} · ${slot % 4 + 1}';
+      : 'Box ${slot ~/ 4 + 1} · ${slot ~/ 4 + 1}${'ABCD'[slot % 4]}';
   List<String> get _linkedUids =>
       (spool['tags'] as List?)
           ?.whereType<Map>()
@@ -741,6 +741,11 @@ class _SpoolDetailState extends State<_SpoolDetail> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(_slotName(context, entry.key)),
+                      subtitle:
+                          entry.key != 16 &&
+                              !_printer!.onlineBoxes.contains(entry.key ~/ 4)
+                          ? const LText('Box отключён')
+                          : null,
                       trailing: TextButton(
                         onPressed: () => _bind(entry.key),
                         child: const LText('Убрать назначение'),
@@ -832,7 +837,7 @@ class _SpoolDetailState extends State<_SpoolDetail> {
           height: 440,
           child: ListView(
             children: [
-              for (var box = 0; box < 4; box++) ...[
+              for (final box in state.onlineBoxes.toList()..sort()) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: Text(
@@ -866,9 +871,17 @@ class _SpoolDetailState extends State<_SpoolDetail> {
     final occupant = state.slots[slot];
     return ListTile(
       title: Text(_slotName(context, slot)),
-      subtitle: occupant == null
-          ? const LText('Свободно')
-          : Text('${context.tr('Катушка')} #$occupant'),
+      subtitle: Text(
+        [
+          occupant == null
+              ? context.tr('Нет назначения в Spoolman')
+              : '${context.tr('Катушка')} #$occupant',
+          if (slot != 16)
+            state.insertedSlots.contains(slot)
+                ? context.tr('Катушка вставлена')
+                : context.tr('Катушка не вставлена'),
+        ].join(' · '),
+      ),
       enabled: occupant != spool['id'],
       onTap: occupant == spool['id']
           ? null
@@ -931,16 +944,20 @@ class _SpoolDetailState extends State<_SpoolDetail> {
     await _done();
   });
 
-  Future<void> _bind(int slot) => _run(() => _bindSlot(slot));
+  Future<void> _bind(int slot) => _run(() => _bindSlot(slot, clear: true));
 
-  Future<void> _bindSlot(int slot) async {
+  Future<void> _bindSlot(int slot, {bool clear = false}) async {
     final state = await _readPrinter();
     if (!mounted) return;
     if (!state.connected) {
       throw SpoolmanException('Принтер не подключён к Spoolman.');
     }
     final current = state.slots[slot];
-    final clear = current == spool['id'];
+    if (clear ? current != spool['id'] : current == spool['id']) {
+      throw SpoolmanException(
+        'Назначение слота изменилось. Обновите состояние и подтвердите заново.',
+      );
+    }
     if (!clear && spool['archived'] == true) {
       throw SpoolmanException('Архивную катушку нельзя назначить принтеру.');
     }

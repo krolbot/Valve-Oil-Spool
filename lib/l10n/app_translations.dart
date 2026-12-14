@@ -271,6 +271,18 @@ class AppTranslations {
     'Назначить слот': 'Assign to a slot',
     'Изменить слот': 'Choose another slot',
     'Свободно': 'Empty',
+    'Нет назначения в Spoolman': 'No Spoolman assignment',
+    'Катушка вставлена': 'Spool inserted',
+    'Катушка не вставлена': 'No spool inserted',
+    'Box отключён': 'Box offline',
+    'Не удалось проверить подключённые Box. Обновите состояние принтера.':
+        'Could not verify connected boxes. Refresh printer status.',
+    'Не удалось проверить позиции Box. Обновите состояние принтера.':
+        'Could not verify box positions. Refresh printer status.',
+    'Число подключённых Box не совпадает с состоянием принтера.':
+        'Connected box count conflicts with printer status.',
+    'Этот Box больше не подключён. Обновите состояние принтера.':
+        'This box is no longer online. Refresh printer status.',
     'Сначала уберите назначение катушки со всех слотов.':
         'Clear this spool from every printer slot first.',
     'Состояние принтера недоступно. Обновите данные и повторите.':

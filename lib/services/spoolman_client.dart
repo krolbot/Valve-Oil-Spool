@@ -34,6 +34,8 @@ class PrinterSpoolmanState {
     required this.printState,
     this.loadedSlot,
     this.slots = const {},
+    this.onlineBoxes = const {},
+    this.insertedSlots = const {},
   });
   final bool connected;
   final int? activeSpoolId;
@@ -41,6 +43,11 @@ class PrinterSpoolmanState {
   final String? printState;
   final int? loadedSlot;
   final Map<int, int> slots;
+  final Set<int> onlineBoxes;
+  final Set<int> insertedSlots;
+
+  bool canAssign(int slot) =>
+      slot == 16 || (slot >= 0 && slot < 16 && onlineBoxes.contains(slot ~/ 4));
 
   bool get isPrintingOrPaused =>
       printState == 'printing' || printState == 'paused';
@@ -380,7 +387,7 @@ class SpoolmanClient {
     final status = await _moonraker('GET', '/server/spoolman/status');
     final objects = await _moonraker(
       'GET',
-      '/printer/objects/query?vo_spoolman&print_stats',
+      '/printer/objects/query?vo_spoolman&print_stats&multi_color_controller&box_extras',
     );
     final statusMap = _map(status);
     final objectStatus = _map(_map(objects)['status']);
@@ -397,6 +404,52 @@ class SpoolmanClient {
     final printStats = objectStatus['print_stats'];
     if (printStats is! Map || printStats['state'] is! String) {
       throw SpoolmanException('Не удалось получить состояние принтера.');
+    }
+    final controller = objectStatus['multi_color_controller'];
+    final extras = objectStatus['box_extras'];
+    final count = controller is Map ? controller['box_count'] : null;
+    final boxes = extras is Map ? extras['boxes'] : null;
+    if (count is! int ||
+        count < 0 ||
+        count > 4 ||
+        boxes is! List ||
+        boxes.length != 4) {
+      throw SpoolmanException(
+        'Не удалось проверить подключённые Box. Обновите состояние принтера.',
+      );
+    }
+    final onlineBoxes = <int>{};
+    final insertedSlots = <int>{};
+    for (var box = 0; box < boxes.length; box++) {
+      final data = boxes[box];
+      final online = data is Map ? data['is_online'] : null;
+      if (online != 0 && online != 1) {
+        throw SpoolmanException(
+          'Не удалось проверить подключённые Box. Обновите состояние принтера.',
+        );
+      }
+      if (online == 1) {
+        onlineBoxes.add(box);
+        if (data['slots'] is! List || (data['slots'] as List).length != 4) {
+          throw SpoolmanException(
+            'Не удалось проверить позиции Box. Обновите состояние принтера.',
+          );
+        }
+        for (var position = 0; position < 4; position++) {
+          final inserted = data['box_inserted_$position'];
+          if (inserted != 0 && inserted != 1) {
+            throw SpoolmanException(
+              'Не удалось проверить позиции Box. Обновите состояние принтера.',
+            );
+          }
+          if (inserted == 1) insertedSlots.add(box * 4 + position);
+        }
+      }
+    }
+    if (onlineBoxes.length != count) {
+      throw SpoolmanException(
+        'Число подключённых Box не совпадает с состоянием принтера.',
+      );
     }
     final rawSlots = _map(voMap['spools']);
     final slots = <int, int>{};
@@ -432,6 +485,8 @@ class SpoolmanClient {
       printState: printStats['state'] as String,
       loadedSlot: loadedSlot,
       slots: slots,
+      onlineBoxes: onlineBoxes,
+      insertedSlots: insertedSlots,
     );
   }
 
@@ -459,6 +514,11 @@ class SpoolmanClient {
     }
     if (!before.connected) {
       throw SpoolmanException('Принтер не подключён к Spoolman.');
+    }
+    if (spoolId != null && !before.canAssign(slot)) {
+      throw SpoolmanException(
+        'Этот Box больше не подключён. Обновите состояние принтера.',
+      );
     }
     if (before.isPrintingOrPaused && !allowDuringPrint) {
       throw SpoolmanException(
