@@ -21,12 +21,13 @@ Future<TagScan?> startWrite(
   final ntag = scan is NtagScan ? scan.data : null;
   final settings = context.read<AppState>();
   final legacy = spool == null && settings.legacyQidiEnabled;
-  final otherFormats = settings.otherTagFormatsEnabled;
+  final openSpool = settings.openSpoolEnabled;
+  final snapmaker = settings.snapmakerU1Enabled;
   final format = classic != null
       ? TagFormat.classic(classic)
       : ntag != null
       ? TagFormat.ntag(ntag.detectedProfile ?? OpenSpoolProfile.standard)
-      : !legacy && !otherFormats
+      : !legacy && !openSpool && !snapmaker
       ? TagFormat.valveOil
       : await showModalBottomSheet<TagFormat>(
           context: context,
@@ -45,9 +46,8 @@ Future<TagScan?> startWrite(
                   ),
                   for (final format in TagFormat.values)
                     if ((format != TagFormat.legacy || legacy) &&
-                        (otherFormats ||
-                            format != TagFormat.openSpool &&
-                                format != TagFormat.snapmaker))
+                        (format != TagFormat.openSpool || openSpool) &&
+                        (format != TagFormat.snapmaker || snapmaker))
                       ListTile(
                         title: LText(format.label),
                         subtitle: Text(format.chip),

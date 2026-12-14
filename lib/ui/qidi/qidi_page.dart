@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/color_picker_dialog.dart';
@@ -20,6 +21,7 @@ import '../tag/tag_review.dart';
 import '../../data/qidi/qidi_data.dart';
 import '../../data/qidi/qidi_lists_store.dart';
 import '../../data/records/record_repository.dart';
+import '../../l10n/app_translations.dart';
 import '../../services/qidi_tag_service.dart';
 import '../../services/spoolman_fields.dart';
 import '../nfc/nfc_wait_dialog.dart';
@@ -218,6 +220,25 @@ class _ClassicEditorState extends State<ClassicEditor> {
             }
           },
         ),
+        const SizedBox(height: 12),
+        if (lists.hasCfg)
+          Text(lists.cfgName ?? context.tr('Импортированный список'))
+        else
+          const LText('Встроенный список'),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: _busy ? null : _importCfg,
+          icon: const Icon(Icons.file_open_outlined),
+          label: LText(lists.hasCfg ? 'Заменить CFG' : 'Импортировать CFG'),
+        ),
+        if (lists.hasCfg) ...[
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _busy ? null : _clearCfg,
+            child: const LText('Вернуть встроенный список'),
+          ),
+        ],
+        if (_busy) const LinearProgressIndicator(),
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
           key: ValueKey('color-${selectedColor.id}'),
@@ -418,6 +439,67 @@ class _ClassicEditorState extends State<ClassicEditor> {
       label: const LText('Сохранить на телефоне'),
     ),
   ];
+
+  Future<void> _importCfg() async {
+    final store = context.read<QidiListsStore>();
+    final language = context.read<AppState>().language;
+    setState(() => _busy = true);
+    try {
+      final picked = await FilePicker.pickFile(
+        dialogTitle: AppTranslations.translate(language, 'Импорт QIDI .cfg'),
+        type: FileType.custom,
+        allowedExtensions: const ['cfg'],
+      );
+      if (picked == null || !mounted) return;
+      final text = utf8.decode(
+        await picked.xFile.readAsBytes(),
+        allowMalformed: true,
+      );
+      if (!mounted) return;
+      await store.importCfg(text, name: picked.name);
+    } on FormatException {
+      if (mounted) _showMessage('В CFG нет подходящих материалов.');
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Не удалось импортировать CFG. Проверьте файл.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _clearCfg() async {
+    final store = context.read<QidiListsStore>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const LText('Вернуть встроенный список?'),
+        content: const LText(
+          'Импортированный CFG будет удалён. Сохранённые метки останутся.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const LText('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const LText('Вернуть'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await store.clearCfg();
+    } catch (_) {
+      if (mounted) _showMessage('Не удалось сбросить CFG. Повторите попытку.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   Future<void> _write(QidiTagData data) async {
     FocusScope.of(context).unfocus();

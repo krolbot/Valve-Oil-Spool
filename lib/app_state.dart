@@ -73,6 +73,8 @@ class AppState extends ChangeNotifier {
   static const String _qidiManufacturerKey = 'qidi_manufacturer_id';
   static const String _legacyQidiKey = 'legacy_qidi_enabled';
   static const String _otherTagFormatsKey = 'other_tag_formats_enabled';
+  static const String _openSpoolKey = 'openspool_enabled';
+  static const String _snapmakerU1Key = 'snapmaker_u1_enabled';
   static const String _qidiValveOilIdKey = 'qidi_valve_oil_id';
   static const String _qidiValveOilColorKey = 'qidi_valve_oil_color';
   static const String _qidiValveOilColorsKey = 'qidi_valve_oil_colors_v2';
@@ -85,8 +87,11 @@ class AppState extends ChangeNotifier {
   int _qidiColorId = 1;
   int _qidiManufacturerId = 1;
   bool _legacyQidiEnabled = false;
-  bool _otherTagFormatsEnabled = false;
-  bool savingOtherTagFormats = false;
+  bool _openSpoolEnabled = false;
+  bool _snapmakerU1Enabled = false;
+  bool savingOpenSpool = false;
+  bool savingSnapmakerU1 = false;
+  bool savingLegacyQidi = false;
   String? _qidiValveOilId;
   List<String> _qidiValveOilColors = ['#FFFFFF'];
   String _moonrakerUrl = '';
@@ -144,7 +149,9 @@ class AppState extends ChangeNotifier {
             : ['#FFFFFF'];
       }
       _legacyQidiEnabled = prefs.getBool(_legacyQidiKey) ?? false;
-      _otherTagFormatsEnabled = prefs.getBool(_otherTagFormatsKey) ?? false;
+      final previousFormats = prefs.getBool(_otherTagFormatsKey) ?? false;
+      _openSpoolEnabled = prefs.getBool(_openSpoolKey) ?? previousFormats;
+      _snapmakerU1Enabled = prefs.getBool(_snapmakerU1Key) ?? previousFormats;
 
       if (modelName != null) {
         _qidiModel =
@@ -269,31 +276,55 @@ class AppState extends ChangeNotifier {
 
   bool get legacyQidiEnabled => _legacyQidiEnabled;
 
-  bool get otherTagFormatsEnabled => _otherTagFormatsEnabled;
+  bool get openSpoolEnabled => _openSpoolEnabled;
+  bool get snapmakerU1Enabled => _snapmakerU1Enabled;
 
-  Future<void> setOtherTagFormatsEnabled(bool value) async {
-    if (savingOtherTagFormats || value == _otherTagFormatsEnabled) return;
-    savingOtherTagFormats = true;
+  Future<void> setOpenSpoolEnabled(bool value) async {
+    if (savingOpenSpool || value == _openSpoolEnabled) return;
+    savingOpenSpool = true;
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setBool(_otherTagFormatsKey, value)) {
-        throw StateError(_otherTagFormatsKey);
+      if (!await prefs.setBool(_openSpoolKey, value)) {
+        throw StateError(_openSpoolKey);
       }
-      _otherTagFormatsEnabled = value;
+      _openSpoolEnabled = value;
     } finally {
-      savingOtherTagFormats = false;
+      savingOpenSpool = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> setSnapmakerU1Enabled(bool value) async {
+    if (savingSnapmakerU1 || value == _snapmakerU1Enabled) return;
+    savingSnapmakerU1 = true;
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setBool(_snapmakerU1Key, value)) {
+        throw StateError(_snapmakerU1Key);
+      }
+      _snapmakerU1Enabled = value;
+    } finally {
+      savingSnapmakerU1 = false;
       notifyListeners();
     }
   }
 
   Future<void> setLegacyQidiEnabled(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setBool(_legacyQidiKey, value)) {
-      throw StateError(_legacyQidiKey);
-    }
-    _legacyQidiEnabled = value;
+    if (savingLegacyQidi || value == _legacyQidiEnabled) return;
+    savingLegacyQidi = true;
     notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setBool(_legacyQidiKey, value)) {
+        throw StateError(_legacyQidiKey);
+      }
+      _legacyQidiEnabled = value;
+    } finally {
+      savingLegacyQidi = false;
+      notifyListeners();
+    }
   }
 
   bool canWriteQidi(QidiTagData data) => data.isValveOil || _legacyQidiEnabled;
