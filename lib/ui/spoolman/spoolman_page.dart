@@ -576,6 +576,13 @@ class _SpoolDetailState extends State<_SpoolDetail> {
   bool _busy = false;
   String? _operationError;
   late PrinterSpoolmanState? _printer = widget.printer;
+  List<String> get _linkedUids =>
+      (spool['tags'] as List?)
+          ?.whereType<Map>()
+          .map((tag) => tag['uid'])
+          .whereType<String>()
+          .toList() ??
+      [];
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -608,6 +615,10 @@ class _SpoolDetailState extends State<_SpoolDetail> {
                 const VoNotice('Архивную катушку нельзя назначить принтеру.'),
               if (_busy) const LinearProgressIndicator(),
               if (_operationError != null) _Error(message: _operationError!),
+              if (_linkedUids.isNotEmpty) ...[
+                LText('Метки: ${_linkedUids.join(', ')}'),
+                const SizedBox(height: 8),
+              ],
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -622,7 +633,11 @@ class _SpoolDetailState extends State<_SpoolDetail> {
                         ? () => _linkUid(context)
                         : null,
                     icon: const Icon(Icons.link),
-                    label: const LText('Связать NFC-метку'),
+                    label: LText(
+                      _linkedUids.isEmpty
+                          ? 'Связать NFC-метку'
+                          : 'Добавить ещё NFC-метку',
+                    ),
                   ),
                 ],
               ),
@@ -886,6 +901,15 @@ class _SpoolDetailState extends State<_SpoolDetail> {
       builder: (_) => const ReadUidDialog(),
     );
     if (uid == null || !context.mounted) return;
+    final owner = await client.tagOwner(uid);
+    if (!mounted || !context.mounted) return;
+    if (owner != null) {
+      throw SpoolmanException(
+        owner['kind'] == 'spool'
+            ? 'Метка уже связана с катушкой #${owner['id']}.'
+            : 'Метка связана с филаментом #${owner['id']}.',
+      );
+    }
     if (!await _confirm(
       'Связать NFC-метку?',
       'UID $uid → #${spool['id']}\n${context.tr('Связь сохраняется в Spoolman. Назначение слоту Valve Oil выполняется отдельно.')}',
