@@ -360,6 +360,7 @@ class AppTranslations {
     "Изменить данные": "Edit data",
     "Подготовить метку": "Prepare tag",
     "Связать NFC-метку": "Link NFC tag",
+    "Добавить ещё NFC-метку": "Add another NFC tag",
     "Внешняя катушка": "External spool",
     "Подтвердить": "Confirm",
     "Не удалось выполнить операцию. Обновите данные перед повтором.":
