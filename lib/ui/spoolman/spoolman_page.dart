@@ -576,6 +576,13 @@ class _SpoolDetailState extends State<_SpoolDetail> {
   bool _busy = false;
   String? _operationError;
   late PrinterSpoolmanState? _printer = widget.printer;
+  bool get _hasAssignment =>
+      _printer?.slots.values.contains(spool['id']) == true;
+  bool get _canRemove => _printer?.connected == true && !_hasAssignment;
+
+  String _slotName(BuildContext context, int slot) => slot == 16
+      ? context.tr('Внешняя катушка')
+      : 'Box ${slot ~/ 4 + 1} · ${slot % 4 + 1}';
   List<String> get _linkedUids =>
       (spool['tags'] as List?)
           ?.whereType<Map>()
@@ -684,50 +691,69 @@ class _SpoolDetailState extends State<_SpoolDetail> {
                 ],
               ),
               const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: spool['archived'] == true || _canRemove
+                        ? _archive
+                        : null,
+                    icon: Icon(
+                      spool['archived'] == true
+                          ? Icons.unarchive_outlined
+                          : Icons.archive_outlined,
+                    ),
+                    label: LText(
+                      spool['archived'] == true
+                          ? 'Вернуть из архива'
+                          : 'В архив',
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _canRemove ? _delete : null,
+                    icon: const Icon(Icons.delete_outline),
+                    label: const LText('Удалить катушку'),
+                  ),
+                ],
+              ),
+              if (_hasAssignment)
+                const VoNotice(
+                  'Сначала уберите назначение катушки со всех слотов.',
+                ),
+              const SizedBox(height: 12),
               LText(
-                'Слоты принтера',
+                'Назначение принтеру',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               if (_printer?.connected != true) ...[
                 const LText('Состояние принтера недоступно'),
                 TextButton(
                   onPressed: () => _run(() async {
-                    final state = await client.printerState();
-                    if (mounted) setState(() => _printer = state);
+                    await _readPrinter();
                   }),
                   child: const LText('Обновить'),
                 ),
               ] else ...[
-                const LText(
-                  'Выберите слот. Повторный выбор назначенного слота убирает связь.',
-                ),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (var slot = 0; slot <= 16; slot++)
-                      OutlinedButton.icon(
-                        onPressed:
-                            spool['archived'] == true &&
-                                _printer?.slots[slot] != spool['id']
-                            ? null
-                            : () => _bind(context, slot),
-                        icon: Icon(
-                          _printer?.slots[slot] == spool['id']
-                              ? Icons.check_circle
-                              : Icons.radio_button_unchecked,
-                          semanticLabel: _printer?.slots[slot] == spool['id']
-                              ? context.tr('Назначено этой катушке')
-                              : null,
-                        ),
-                        label: LText(
-                          slot == 16
-                              ? 'Внешняя катушка'
-                              : 'Box ${slot ~/ 4 + 1} · ${slot % 4 + 1}',
-                        ),
+                if (!_hasAssignment) const LText('Не назначена слоту'),
+                for (final entry in _printer!.slots.entries)
+                  if (entry.value == spool['id'])
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(_slotName(context, entry.key)),
+                      trailing: TextButton(
+                        onPressed: () => _bind(entry.key),
+                        child: const LText('Убрать назначение'),
                       ),
-                  ],
-                ),
+                    ),
+                if (spool['archived'] != true)
+                  OutlinedButton.icon(
+                    onPressed: _chooseSlot,
+                    icon: const Icon(Icons.add_circle_outline),
+                    label: LText(
+                      _hasAssignment ? 'Изменить слот' : 'Назначить слот',
+                    ),
+                  ),
               ],
             ],
           ),
@@ -784,17 +810,144 @@ class _SpoolDetailState extends State<_SpoolDetail> {
     if (mounted) Navigator.pop(context);
   }
 
-  Future<void> _bind(BuildContext context, int slot) => _run(() async {
+  Future<PrinterSpoolmanState> _readPrinter() async {
+    setState(() => _printer = null);
     final state = await client.printerState();
-    if (!context.mounted) return;
+    if (mounted) setState(() => _printer = state);
+    return state;
+  }
+
+  Future<void> _chooseSlot() => _run(() async {
+    final state = await _readPrinter();
+    if (!state.connected) {
+      throw SpoolmanException('Принтер не подключён к Spoolman.');
+    }
+    if (!mounted) return;
+    final slot = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const LText('Выбрать слот'),
+        content: SizedBox(
+          width: 420,
+          height: 440,
+          child: ListView(
+            children: [
+              for (var box = 0; box < 4; box++) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    'Box ${box + 1}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                for (var position = 0; position < 4; position++)
+                  _slotChoice(context, state, box * 4 + position),
+              ],
+              _slotChoice(context, state, 16),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const LText('Отмена'),
+          ),
+        ],
+      ),
+    );
+    if (slot != null && mounted) await _bindSlot(slot);
+  });
+
+  Widget _slotChoice(
+    BuildContext context,
+    PrinterSpoolmanState state,
+    int slot,
+  ) {
+    final occupant = state.slots[slot];
+    return ListTile(
+      title: Text(_slotName(context, slot)),
+      subtitle: occupant == null
+          ? const LText('Свободно')
+          : Text('${context.tr('Катушка')} #$occupant'),
+      enabled: occupant != spool['id'],
+      onTap: occupant == spool['id']
+          ? null
+          : () => Navigator.pop(context, slot),
+    );
+  }
+
+  Future<void> _requireUnassigned() async {
+    final state = await _readPrinter();
+    if (!state.connected) {
+      throw SpoolmanException(
+        'Состояние принтера недоступно. Обновите данные и повторите.',
+      );
+    }
+    if (!mounted) return;
+    if (state.slots.values.contains(spool['id'])) {
+      throw SpoolmanException(
+        'Сначала уберите назначение катушки со всех слотов.',
+      );
+    }
+  }
+
+  Future<void> _archive() => _run(() async {
+    final archived = spool['archived'] == true;
+    if (!await _confirm(
+      archived ? 'Вернуть катушку из архива?' : 'Отправить катушку в архив?',
+      archived
+          ? 'Катушка #${spool['id']} снова появится среди активных. Назначение слоту не изменится.'
+          : 'Катушка #${spool['id']} останется в Spoolman вместе с NFC-связями, но исчезнет из списка активных.',
+      action: archived ? 'Вернуть из архива' : 'В архив',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    if (!archived) await _requireUnassigned();
+    if (!mounted) return;
+    final updated = await client.patch('spool', spool['id'] as int, {
+      'archived': !archived,
+    }, expected: spool);
+    if (updated['archived'] != !archived) {
+      throw SpoolmanException(
+        'Spoolman не подтвердил изменение архива. Обновите данные.',
+      );
+    }
+    await _done();
+  });
+
+  Future<void> _delete() => _run(() async {
+    if (!await _confirm(
+      'Удалить катушку навсегда?',
+      'Катушка #${spool['id']} будет удалена из Spoolman без возможности восстановления. Её NFC-связи исчезнут; филамент и производитель останутся.',
+      action: 'Удалить катушку',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    await _requireUnassigned();
+    if (!mounted) return;
+    await client.deleteSpool(spool['id'] as int, spool);
+    await _done();
+  });
+
+  Future<void> _bind(int slot) => _run(() => _bindSlot(slot));
+
+  Future<void> _bindSlot(int slot) async {
+    final state = await _readPrinter();
+    if (!mounted) return;
+    if (!state.connected) {
+      throw SpoolmanException('Принтер не подключён к Spoolman.');
+    }
     final current = state.slots[slot];
     final clear = current == spool['id'];
+    if (!clear && spool['archived'] == true) {
+      throw SpoolmanException('Архивную катушку нельзя назначить принтеру.');
+    }
     final prefix = state.isPrintingOrPaused
         ? '${context.tr('Принтер печатает или приостановлен.')}\n'
         : '';
-    final label = slot == 16
-        ? context.tr('Внешняя катушка')
-        : 'Box ${slot ~/ 4 + 1} · ${slot % 4 + 1}';
+    final label = _slotName(context, slot);
     if (!await _confirm(
       clear ? 'Убрать назначение катушки?' : 'Назначить катушку слоту?',
       '$prefix$label: ${current ?? '—'} → ${clear ? '—' : spool['id']}\n${context.tr('Для запоминания NFC-метки сначала дайте Box прочитать её в этом слоте.')}',
@@ -811,7 +964,7 @@ class _SpoolDetailState extends State<_SpoolDetail> {
       expectedSpoolId: current,
     );
     await _done();
-  });
+  }
 
   Future<void> _measure(BuildContext context) => _run(() async {
     final controller = TextEditingController();

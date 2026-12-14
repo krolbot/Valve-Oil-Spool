@@ -10,10 +10,12 @@ class SpoolmanException implements Exception {
     this.message, {
     this.statusCode,
     this.writeUncertain = false,
+    this.fromSpoolman = false,
   });
   final String message;
   final int? statusCode;
   final bool writeUncertain;
+  final bool fromSpoolman;
   @override
   String toString() => message;
 }
@@ -110,6 +112,56 @@ class SpoolmanClient {
 
   Future<Map<String, dynamic>> spool(int id) async =>
       _object(await _proxy('GET', '/v1/spool/$id'));
+
+  Future<void> deleteSpool(int id, Map<String, dynamic> expected) async {
+    if (id <= 0 || expected['id'] != id) {
+      throw ArgumentError('Invalid spool ID or snapshot.');
+    }
+    final current = await spool(id);
+    if (!_sameSnapshot(current, expected)) {
+      throw SpoolmanException(
+        'Данные изменились на сервере. Обновите катушку перед удалением.',
+      );
+    }
+    try {
+      await _proxy('DELETE', '/v1/spool/$id');
+    } on SpoolmanException {
+      // The write response may be lost after the server has deleted the spool.
+    }
+    try {
+      final found = await spool(id);
+      if (found['id'] != id) {
+        throw SpoolmanException('Spoolman вернул некорректные данные.');
+      }
+    } on SpoolmanException catch (error) {
+      if (error.fromSpoolman && error.statusCode == 404) return;
+      throw SpoolmanException(
+        'Не удалось проверить удаление. Обновите список в Spoolman перед повтором.',
+        writeUncertain: true,
+      );
+    }
+    throw SpoolmanException(
+      'Катушка осталась в Spoolman. Обновите данные перед повтором.',
+    );
+  }
+
+  static bool _sameSnapshot(Object? a, Object? b) {
+    if (a is Map && b is Map) {
+      return a.length == b.length &&
+          a.keys.every(
+            (key) => b.containsKey(key) && _sameSnapshot(a[key], b[key]),
+          );
+    }
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var index = 0; index < a.length; index++) {
+        if (!_sameSnapshot(a[index], b[index])) return false;
+      }
+      return true;
+    }
+    return a == b;
+  }
+
   Future<Map<String, dynamic>> filament(int id) async =>
       _object(await _proxy('GET', '/v1/filament/$id'));
   Future<Map<String, dynamic>> vendor(int id) async =>
@@ -337,6 +389,15 @@ class SpoolmanClient {
       throw SpoolmanException('На принтере не найден модуль vo_spoolman.');
     }
     final voMap = Map<String, dynamic>.from(vo);
+    if (voMap['spools'] is! Map) {
+      throw SpoolmanException(
+        'Не удалось проверить слоты принтера. Повторите попытку.',
+      );
+    }
+    final printStats = objectStatus['print_stats'];
+    if (printStats is! Map || printStats['state'] is! String) {
+      throw SpoolmanException('Не удалось получить состояние принтера.');
+    }
     final rawSlots = _map(voMap['spools']);
     final slots = <int, int>{};
     for (final entry in rawSlots.entries) {
@@ -344,11 +405,15 @@ class SpoolmanClient {
       final spool = entry.value is int
           ? entry.value as int
           : int.tryParse('${entry.value}');
-      if (slot != null &&
-          spool != null &&
-          slot >= 0 &&
-          slot <= 16 &&
-          spool > 0) {
+      if (slot == null ||
+          slot < 0 ||
+          slot > 16 ||
+          (entry.value != null && (spool == null || spool < 0))) {
+        throw SpoolmanException(
+          'Не удалось проверить слоты принтера. Повторите попытку.',
+        );
+      }
+      if (spool != null && spool > 0) {
         slots[slot] = spool;
       }
     }
@@ -364,7 +429,7 @@ class SpoolmanClient {
       pendingReports: statusMap['pending_reports'] is List
           ? statusMap['pending_reports'] as List
           : const [],
-      printState: _map(objectStatus['print_stats'])['state'] as String?,
+      printState: printStats['state'] as String,
       loadedSlot: loadedSlot,
       slots: slots,
     );
@@ -446,6 +511,7 @@ class SpoolmanClient {
       throw SpoolmanException(
         _statusMessage(_asInt(error?['status_code'])),
         statusCode: _asInt(error?['status_code']),
+        fromSpoolman: true,
       );
     }
     return _ProxyResult(map['response'], _stringMap(map['response_headers']));

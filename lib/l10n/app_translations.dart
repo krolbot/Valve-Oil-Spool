@@ -265,6 +265,35 @@ class AppTranslations {
     'Выбрать профиль': 'Choose profile',
     'Убрать назначение': 'Clear assignment',
     'Назначить': 'Assign',
+    'Назначение принтеру': 'Printer assignment',
+    'Не назначена слоту': 'Not assigned to a slot',
+    'Выбрать слот': 'Choose slot',
+    'Назначить слот': 'Assign to a slot',
+    'Изменить слот': 'Choose another slot',
+    'Свободно': 'Empty',
+    'Сначала уберите назначение катушки со всех слотов.':
+        'Clear this spool from every printer slot first.',
+    'Состояние принтера недоступно. Обновите данные и повторите.':
+        'Printer slot status is unavailable. Refresh and try again.',
+    'Не удалось проверить слоты принтера. Повторите попытку.':
+        'Could not verify printer slots. Try again.',
+    'В архив': 'Archive',
+    'Вернуть из архива': 'Restore from archive',
+    'Удалить катушку': 'Delete spool',
+    'Вернуть катушку из архива?': 'Restore this spool?',
+    'Отправить катушку в архив?': 'Archive this spool?',
+    'Удалить катушку навсегда?': 'Permanently delete this spool?',
+    ' снова появится среди активных. Назначение слоту не изменится.': ' will appear among active spools. Printer assignments will not change.',
+    ' останется в Spoolman вместе с NFC-связями, но исчезнет из списка активных.': ' will stay in Spoolman with its NFC links, but disappear from the active list.',
+    ' будет удалена из Spoolman без возможности восстановления. Её NFC-связи исчезнут; филамент и производитель останутся.': ' will be permanently deleted from Spoolman. Its NFC links will be removed; the filament and vendor will remain.',
+    'Spoolman не подтвердил изменение архива. Обновите данные.':
+        'Spoolman did not confirm the archive change. Refresh the data.',
+    'Данные изменились на сервере. Обновите катушку перед удалением.':
+        'The spool changed on the server. Refresh before deleting it.',
+    'Не удалось проверить удаление. Обновите список в Spoolman перед повтором.':
+        'Could not verify deletion. Check Spoolman before trying again.',
+    'Катушка осталась в Spoolman. Обновите данные перед повтором.':
+        'The spool is still in Spoolman. Refresh before trying again.',
     'Назначено этой катушке': 'Assigned to this spool',
     'Подключить принтер': 'Connect printer',
     'Назначение слота изменилось. Обновите состояние и подтвердите заново.':
